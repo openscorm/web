@@ -1,27 +1,38 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { RegisterPage } from "@/routes/RegisterPage";
 import { slugify } from "@/lib/slug";
 
-function renderPage() {
+// The page reads /me on arrival and holds the form until it answers, so every
+// test waits for the form before touching it.
+async function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  render(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
         <RegisterPage />
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  await screen.findByRole("button", { name: /create account/i });
 }
 
 function json(body: unknown) {
   return new Response(JSON.stringify(body), {
     status: 200,
     headers: { "content-type": "application/json" },
+  });
+}
+
+// A signed-out visitor: /me answers 401, which useAuth reads as no session.
+function signedOut() {
+  return new Response(JSON.stringify({ title: "Unauthorized", status: 401 }), {
+    status: 401,
+    headers: { "content-type": "application/problem+json" },
   });
 }
 
@@ -39,7 +50,7 @@ describe("RegisterPage terms acceptance", () => {
       vi.fn((input: RequestInfo | URL) => {
         const url = String(input);
         if (url.endsWith("/api/auth/register")) return Promise.resolve(json({}));
-        if (url.endsWith("/api/auth/me")) return Promise.resolve(json({}));
+        if (url.endsWith("/api/auth/me")) return Promise.resolve(signedOut());
         return Promise.reject(new Error(`unexpected fetch: ${url}`));
       }),
     );
@@ -49,8 +60,8 @@ describe("RegisterPage terms acceptance", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shows the by-clicking line with links to the live Terms and Privacy pages", () => {
-    renderPage();
+  it("shows the by-clicking line with links to the live Terms and Privacy pages", async () => {
+    await renderPage();
 
     expect(screen.getByText(/by creating an account, you agree to our/i)).toBeInTheDocument();
     // The CASL notice rides the same build, at the email-capture point.
@@ -66,7 +77,7 @@ describe("RegisterPage terms acceptance", () => {
   });
 
   it("sends termsAccepted: true with the register call", async () => {
-    renderPage();
+    await renderPage();
     const user = userEvent.setup();
 
     await user.type(screen.getByLabelText(/organization name/i), "Acme Training");
@@ -101,7 +112,7 @@ describe("RegisterPage signup source", () => {
       vi.fn((input: RequestInfo | URL) => {
         const url = String(input);
         if (url.endsWith("/api/auth/register")) return Promise.resolve(json({}));
-        if (url.endsWith("/api/auth/me")) return Promise.resolve(json({}));
+        if (url.endsWith("/api/auth/me")) return Promise.resolve(signedOut());
         return Promise.reject(new Error(`unexpected fetch: ${url}`));
       }),
     );
@@ -111,8 +122,8 @@ describe("RegisterPage signup source", () => {
     vi.unstubAllGlobals();
   });
 
-  it("offers the original four sources plus AI assistant, with stored tokens as values", () => {
-    renderPage();
+  it("offers the original four sources plus AI assistant, with stored tokens as values", async () => {
+    await renderPage();
 
     const options = screen
       .getAllByRole("option")
@@ -128,7 +139,7 @@ describe("RegisterPage signup source", () => {
   });
 
   it("sends the AI assistant token as source with the register call", async () => {
-    renderPage();
+    await renderPage();
     const user = userEvent.setup();
 
     await user.type(screen.getByLabelText(/organization name/i), "Acme Training");
@@ -168,8 +179,19 @@ describe("slugify", () => {
 });
 
 describe("RegisterPage portal name auto-fill", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(signedOut())),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("fills portal name from organization name", async () => {
-    renderPage();
+    await renderPage();
     const user = userEvent.setup();
 
     await user.type(screen.getByLabelText(/organization name/i), "Acme Training Ltd");
@@ -179,7 +201,7 @@ describe("RegisterPage portal name auto-fill", () => {
   });
 
   it("stops auto-filling once the user edits the portal name", async () => {
-    renderPage();
+    await renderPage();
     const user = userEvent.setup();
     const portal = screen.getByLabelText(/portal name/i);
 
@@ -192,7 +214,7 @@ describe("RegisterPage portal name auto-fill", () => {
   });
 
   it("resumes auto-filling when the portal name is cleared", async () => {
-    renderPage();
+    await renderPage();
     const user = userEvent.setup();
     const portal = screen.getByLabelText(/portal name/i);
 
@@ -222,6 +244,7 @@ describe("RegisterPage for an address that already has an account", () => {
             }),
           );
         }
+        if (url.endsWith("/api/auth/me")) return Promise.resolve(signedOut());
         return Promise.reject(new Error(`unexpected fetch: ${url}`));
       }),
     );
@@ -232,7 +255,7 @@ describe("RegisterPage for an address that already has an account", () => {
   });
 
   it("asks the person to check their inbox and names nothing else", async () => {
-    renderPage();
+    await renderPage();
     const user = userEvent.setup();
 
     await user.type(screen.getByLabelText(/organization name/i), "Acme Training");
@@ -244,8 +267,98 @@ describe("RegisterPage for an address that already has an account", () => {
     expect(await screen.findByRole("heading", { name: "Check your inbox" })).toBeInTheDocument();
     expect(screen.getByText("alex@acme.test")).toBeInTheDocument();
     expect(screen.queryByText(/already/i)).not.toBeInTheDocument();
-    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith("/api/auth/me"))).toBe(
-      false,
+    // /me is read once, on arrival, to see whether someone is signed in. A
+    // second read would mean the page went looking for a session the held
+    // sign-up never created.
+    expect(
+      vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/api/auth/me")),
+    ).toHaveLength(1);
+  });
+});
+
+// A customer who is already signed in and clicks a plan's Choose button on the
+// website lands here. A second sign-up form is the wrong answer: a manager
+// goes to Billing with the chosen plan named, a learner to their courses, and
+// a signed-out visitor still gets the form.
+describe("RegisterPage for someone already signed in", () => {
+  function me(role: "manager" | "learner") {
+    return json({
+      accountKey: 7,
+      accountId: "acc-7",
+      email: "pat@acme.test",
+      name: "Pat",
+      tenantKey: 3,
+      tenantHandle: "acme",
+      tenantType: "Trial",
+      isOperator: false,
+      isManager: role === "manager",
+      isLearner: role === "learner",
+    });
+  }
+
+  function stubMe(answer: () => Response) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith("/api/auth/me")) return Promise.resolve(answer());
+        return Promise.reject(new Error(`unexpected fetch: ${url}`));
+      }),
     );
+  }
+
+  function Landed() {
+    const location = useLocation();
+    return <p>landed at {location.pathname + location.search}</p>;
+  }
+
+  function renderAt(path: string) {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="*" element={<Landed />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("sends a manager who chose a plan to Billing with that plan named", async () => {
+    stubMe(() => me("manager"));
+    renderAt("/register?plan=mini");
+
+    expect(
+      await screen.findByText("landed at /billing?from=www_pricing&tier=Mini"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /create account/i })).not.toBeInTheDocument();
+  });
+
+  it("sends a manager with no plan named to Billing", async () => {
+    stubMe(() => me("manager"));
+    renderAt("/register");
+
+    expect(await screen.findByText("landed at /billing?from=www_pricing")).toBeInTheDocument();
+  });
+
+  it("sends a learner to their courses", async () => {
+    stubMe(() => me("learner"));
+    renderAt("/register?plan=mini");
+
+    expect(await screen.findByText("landed at /courses")).toBeInTheDocument();
+  });
+
+  it("still shows a signed-out visitor the sign-up form for the plan they chose", async () => {
+    stubMe(signedOut);
+    renderAt("/register?plan=mini");
+
+    expect(await screen.findByRole("button", { name: /create account/i })).toBeInTheDocument();
+    expect(screen.getByText(/sign up for the mini plan/i)).toBeInTheDocument();
   });
 });

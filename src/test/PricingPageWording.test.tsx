@@ -39,6 +39,13 @@ const tiers = {
       monthlyPriceUsd: 450,
       annualPriceUsd: 4860,
     },
+    {
+      name: "Provider",
+      courseLimit: 1000,
+      userLimit: 10000,
+      monthlyPriceUsd: 900,
+      annualPriceUsd: 0,
+    },
   ],
 };
 
@@ -62,11 +69,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderPage() {
+function renderPage(path = "/billing") {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={["/billing"]}>
+      <MemoryRouter initialEntries={[path]}>
         <PricingPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -89,5 +96,34 @@ describe("PricingPage wording", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Up to 100 active learners per billing period")).toBeInTheDocument();
     expect(screen.queryByText(/\busers\b/)).not.toBeInTheDocument();
+  });
+});
+
+describe("PricingPage counts", () => {
+  it("groups a course limit of a thousand, as the public pricing page does", async () => {
+    renderPage();
+
+    expect(await screen.findByText("1,000 courses")).toBeInTheDocument();
+  });
+});
+
+// A link that names a plan (the website's Choose button, the API's capacity
+// refusal, the dashboard's meter wall) lands with that plan outlined. Every
+// plan stays on offer, and the current plan keeps its own marking.
+describe("PricingPage named plan", () => {
+  it("outlines the plan the link named, whatever its case", async () => {
+    renderPage("/billing?from=www_pricing&tier=mini");
+
+    const card = (await screen.findByRole("heading", { name: "Mini" })).closest("div.flex-col");
+    expect(card).toHaveAttribute("data-suggested", "true");
+    const large = screen.getByRole("heading", { name: "Large" }).closest("div.flex-col");
+    expect(large).not.toHaveAttribute("data-suggested");
+  });
+
+  it("outlines nothing when the link names no plan", async () => {
+    renderPage();
+
+    await screen.findByRole("heading", { name: "Mini" });
+    expect(document.querySelector("[data-suggested]")).toBeNull();
   });
 });

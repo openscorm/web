@@ -97,6 +97,11 @@ export function PricingPage() {
   // Stripe Checkout redirects back with ?checkout=success|canceled.
   const [search, setSearch] = useSearchParams();
   const checkoutOutcome = search.get("checkout");
+  // ?tier= names the plan the link that sent the manager here was about: the
+  // one they chose on the website, the one the API's capacity refusal
+  // suggests, or the one the dashboard's meter wall says fits. That card is
+  // outlined; every plan stays on offer.
+  const suggestedTier = (search.get("tier") ?? "").toLowerCase();
   const qc = useQueryClient();
   // A paid catalog tenant has a subscription to move in place; Free has
   // nothing to move yet and Custom has no catalog price.
@@ -321,10 +326,18 @@ export function PricingPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {buyableTiers.map((t) => {
             const isCurrent = t.name === currentTier;
+            const isSuggested = !isCurrent && t.name.toLowerCase() === suggestedTier;
             return (
               <div
                 key={t.name}
-                className={`flex flex-col rounded-xl border p-6 ${isCurrent ? "border-primary bg-primary/5" : "border-border bg-card"} text-card-foreground`}
+                data-suggested={isSuggested || undefined}
+                className={`flex flex-col rounded-xl border p-6 ${
+                  isCurrent
+                    ? "border-primary bg-primary/5"
+                    : isSuggested
+                      ? "border-primary ring-primary bg-card ring-2"
+                      : "border-border bg-card"
+                } text-card-foreground`}
               >
                 <div className="mb-4 flex items-baseline justify-between">
                   <h2 className="text-xl font-bold">{t.name}</h2>
@@ -344,7 +357,7 @@ export function PricingPage() {
                   </div>
                 )}
                 <ul className="text-muted-foreground mt-4 mb-6 flex-1 space-y-1 text-sm">
-                  <li>{t.courseLimit} courses</li>
+                  <li>{t.courseLimit.toLocaleString()} courses</li>
                   <li>Up to {t.userLimit.toLocaleString()} active learners per billing period</li>
                 </ul>
                 {!isCurrent && (

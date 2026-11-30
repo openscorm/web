@@ -3,9 +3,10 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 
 import { api, ApiError } from "@/lib/api";
+import { useAuth } from "@/hooks/useAuth";
 import { slugify } from "@/lib/slug";
 import type { MeResponse, ProblemResponse, RegisterPendingResponse } from "@/lib/types";
 import { LobbyLayout } from "@/components/LobbyLayout";
@@ -50,6 +51,7 @@ export function RegisterPage() {
   // does not tell a Mini visitor they are getting Free. Activating the
   // paid tier still happens through billing after the account exists.
   const requestedPlan = PLAN_LABELS[(search.get("plan") ?? "").toLowerCase()];
+  const { user, loading, fetching } = useAuth();
 
   const { register, handleSubmit, formState, watch, setValue } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -96,6 +98,26 @@ export function RegisterPage() {
   });
 
   const slugPreview = watch("tenantHandle");
+
+  // Someone who arrives already signed in has an account, and a pricing
+  // page's Choose button sends them here all the same. A second sign-up is
+  // the wrong answer: a manager goes to Billing, with the plan they picked
+  // outlined, and a learner to their courses. Only a session that was there
+  // on arrival counts, so the session this page's own sign-up creates still
+  // lands on the dashboard.
+  const signingUpHere = create.isPending || create.isSuccess || pendingEmail !== null;
+  if (!signingUpHere) {
+    // Held while /me answers, the way RequireManager holds, so a signed-in
+    // visitor never sees the form before being moved on.
+    if (loading || (fetching && !user)) {
+      return (
+        <LobbyLayout>
+          <div className="text-muted-foreground">Loading…</div>
+        </LobbyLayout>
+      );
+    }
+    if (user) return <Navigate to={signedInDestination(user, requestedPlan)} replace />;
+  }
 
   if (pendingEmail) {
     return (
@@ -284,6 +306,17 @@ export function RegisterPage() {
       </div>
     </LobbyLayout>
   );
+}
+
+// Where a visitor who is already signed in belongs instead of the sign-up
+// form. from=www_pricing names the entry surface for pricing_viewed, since a
+// signed-in person reaches /register almost only from the website's Choose
+// buttons.
+function signedInDestination(user: MeResponse, plan: string | undefined): string {
+  if (!user.isManager && !user.isOperator) return "/courses";
+  return plan
+    ? `/billing?from=www_pricing&tier=${encodeURIComponent(plan)}`
+    : "/billing?from=www_pricing";
 }
 
 // The live legal pages on the marketing site, the same targets the

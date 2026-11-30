@@ -43,8 +43,8 @@ export interface RecordRow {
   sourceType: string | null;
 
   // How the learner's identity was established, already in words: "Admin",
-  // "Link", "LMS", "Import" or "Not recorded". Stored when the record is
-  // created, so a Not started row carries it too.
+  // "Link", "LMS", "Import", "Single sign-on" or "Not recorded". Stored when
+  // the record is created, so a Not started row carries it too.
   identitySource: string;
 
   // Whether the learner's email was verified when the record completed, or
