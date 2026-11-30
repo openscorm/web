@@ -89,7 +89,11 @@ describe("InvitationLinksSection", () => {
 
     await userEvent.setup().click(await screen.findByRole("button", { name: "Create link" }));
 
-    const notice = await screen.findByRole("status");
+    // The Copy button beside the link has a live region of its own, so the
+    // notice is the status region that carries the warning.
+    const notice = (await screen.findAllByRole("status")).find((el) =>
+      el.textContent?.includes("Copy this link now."),
+    ) as HTMLElement;
     expect(
       within(notice).getByText("Copy this link now. It will not be shown again."),
     ).toBeInTheDocument();

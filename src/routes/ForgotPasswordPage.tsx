@@ -68,7 +68,7 @@ export function ForgotPasswordPage() {
                 type="email"
                 autoComplete="email"
                 autoFocus
-                className="bg-background text-foreground focus:border-primary block w-full rounded-lg border border-[color:var(--color-input-border)] px-4 py-3 text-[15px] transition-colors focus:ring-2 focus:ring-[color:var(--color-input-focus-ring)] focus:outline-none"
+                className="bg-background text-foreground focus:border-primary block w-full rounded-lg border border-[color:var(--color-input-border)] px-4 py-3 text-base transition-colors focus:ring-2 focus:ring-[color:var(--color-input-focus-ring)] focus:outline-none sm:text-[15px]"
                 {...register("email")}
               />
               {formState.errors.email && (

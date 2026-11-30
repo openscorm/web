@@ -261,7 +261,7 @@ export function ResetPasswordPage({ variant = "reset" }: { variant?: "reset" | "
                     type="email"
                     value={email}
                     readOnly
-                    className="bg-muted text-muted-foreground block w-full rounded-lg border border-[color:var(--color-input-border)] px-4 py-3 text-[15px]"
+                    className="bg-muted text-muted-foreground block w-full rounded-lg border border-[color:var(--color-input-border)] px-4 py-3 text-base sm:text-[15px]"
                   />
                 </div>
               )}
@@ -274,7 +274,7 @@ export function ResetPasswordPage({ variant = "reset" }: { variant?: "reset" | "
                   id="password"
                   autoComplete="new-password"
                   autoFocus
-                  className="bg-background text-foreground focus:border-primary block w-full rounded-lg border border-[color:var(--color-input-border)] px-4 py-3 text-[15px] transition-colors focus:ring-2 focus:ring-[color:var(--color-input-focus-ring)] focus:outline-none"
+                  className="bg-background text-foreground focus:border-primary block w-full rounded-lg border border-[color:var(--color-input-border)] px-4 py-3 text-base transition-colors focus:ring-2 focus:ring-[color:var(--color-input-focus-ring)] focus:outline-none sm:text-[15px]"
                   {...register("password")}
                 />
                 {formState.errors.password && (
@@ -291,7 +291,7 @@ export function ResetPasswordPage({ variant = "reset" }: { variant?: "reset" | "
                 <PasswordInput
                   id="confirm"
                   autoComplete="new-password"
-                  className="bg-background text-foreground focus:border-primary block w-full rounded-lg border border-[color:var(--color-input-border)] px-4 py-3 text-[15px] transition-colors focus:ring-2 focus:ring-[color:var(--color-input-focus-ring)] focus:outline-none"
+                  className="bg-background text-foreground focus:border-primary block w-full rounded-lg border border-[color:var(--color-input-border)] px-4 py-3 text-base transition-colors focus:ring-2 focus:ring-[color:var(--color-input-focus-ring)] focus:outline-none sm:text-[15px]"
                   {...register("confirm")}
                 />
                 {formState.errors.confirm && (

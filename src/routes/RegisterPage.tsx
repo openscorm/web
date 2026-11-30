@@ -339,7 +339,7 @@ const PLAN_LABELS: Record<string, string> = {
 };
 
 const inputClass =
-  "block w-full py-3 px-4 rounded-lg border border-[color:var(--color-input-border)] bg-background text-foreground text-[15px] focus:outline-none focus:border-primary focus:ring-2 focus:ring-[color:var(--color-input-focus-ring)] transition-colors";
+  "block w-full py-3 px-4 rounded-lg border border-[color:var(--color-input-border)] bg-background text-foreground text-base sm:text-[15px] focus:outline-none focus:border-primary focus:ring-2 focus:ring-[color:var(--color-input-focus-ring)] transition-colors";
 
 const submitClass =
   "inline-flex items-center justify-center rounded-full py-3.5 px-6 md:px-8 font-semibold text-[15px] text-white bg-primary hover:bg-[color:var(--color-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(22_163_74)] focus-visible:ring-offset-2 transition-colors disabled:opacity-60 disabled:cursor-not-allowed";
