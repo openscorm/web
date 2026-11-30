@@ -43,6 +43,15 @@ interface CourseRow {
   // policy document. documentVersion is null unless sourceType is "pdf".
   sourceType: string | null;
   documentVersion: string | null;
+  // Only on the reply to a package upload, and only when the package may
+  // play just its first lesson or may never record a finish. Nothing stores
+  // it, so the course list never carries it.
+  notice?: UploadNotice | null;
+}
+
+interface UploadNotice {
+  code: string;
+  message: string;
 }
 
 interface CapacitySnapshot {
@@ -69,6 +78,9 @@ interface SharedCourse {
   courseSlug: string;
   title: string;
   manageUrl: string;
+  // What the manager should check before sharing it. Held with the course so
+  // it goes when the panel does: on the next upload, a failure or a delete.
+  notice: UploadNotice | null;
 }
 
 function sharedFrom(row: CourseRow): SharedCourse {
@@ -77,6 +89,7 @@ function sharedFrom(row: CourseRow): SharedCourse {
     courseSlug: row.courseSlug,
     title: row.title || row.courseSlug,
     manageUrl: row.manageUrl,
+    notice: row.notice ?? null,
   };
 }
 
@@ -290,14 +303,26 @@ export function LibraryPage() {
       )}
 
       {isManager && tenantKey && shared && !uploadError && !docError && (
-        <UploadSharePanel
-          key={shared.courseKey}
-          tenantKey={tenantKey}
-          courseKey={shared.courseKey}
-          title={shared.title}
-          manageUrl={shared.manageUrl}
-          capacity={capacity.data}
-        />
+        <>
+          {/* Above the link, because it asks the manager to check the course
+              before sharing it. */}
+          {shared.notice && (
+            <div
+              role="status"
+              className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+            >
+              {shared.notice.message}
+            </div>
+          )}
+          <UploadSharePanel
+            key={shared.courseKey}
+            tenantKey={tenantKey}
+            courseKey={shared.courseKey}
+            title={shared.title}
+            manageUrl={shared.manageUrl}
+            capacity={capacity.data}
+          />
+        </>
       )}
 
       {isManager && (

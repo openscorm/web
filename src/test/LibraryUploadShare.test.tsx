@@ -34,10 +34,19 @@ function json(body: unknown, status = 200, type = "application/json") {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": type } });
 }
 
+const NOTICE = {
+  code: "multi_lesson",
+  message:
+    "Only the first lesson in this package will play, and the course may show as complete after it. To include every lesson, publish it again from your authoring tool as one course.",
+};
+
 let uploads: number;
+// What the first upload's reply says about the package; null for nothing.
+let notice: typeof NOTICE | null;
 
 beforeEach(() => {
   uploads = 0;
+  notice = null;
   vi.stubGlobal(
     "fetch",
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -53,6 +62,7 @@ beforeEach(() => {
                 courseSlug: "h2s-awareness",
                 title: "Hydrogen Sulfide Awareness",
                 manageUrl: "/courses/573",
+                notice,
               })
             : json(
                 { status: 409, title: "Conflict", detail: "A course with this name exists." },
@@ -121,6 +131,34 @@ describe("LibraryPage share panel", () => {
 
     expect(await screen.findByText("Uploaded Hydrogen Sulfide Awareness")).toBeInTheDocument();
     expect(await screen.findByText(URL_)).toBeInTheDocument();
+    expect(screen.queryByText(NOTICE.message)).not.toBeInTheDocument();
+  });
+
+  it("shows the upload's notice above the link", async () => {
+    notice = NOTICE;
+    const input = renderPage();
+
+    await userEvent.setup().upload(input(), zip("modules.zip"));
+
+    const shown = await screen.findByText(NOTICE.message);
+    const link = await screen.findByText(URL_);
+    expect(shown).toHaveAttribute("role", "status");
+    // Above the link: the notice asks for a check before sharing.
+    expect(shown.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("clears the notice with the panel when the next upload fails", async () => {
+    notice = NOTICE;
+    const input = renderPage();
+    const user = userEvent.setup();
+
+    await user.upload(input(), zip("modules.zip"));
+    expect(await screen.findByText(NOTICE.message)).toBeInTheDocument();
+
+    await user.upload(input(), zip("modules-again.zip"));
+
+    expect(await screen.findByText("A course with this name exists.")).toBeInTheDocument();
+    expect(screen.queryByText(NOTICE.message)).not.toBeInTheDocument();
   });
 
   it("clears the panel when the next upload fails", async () => {
