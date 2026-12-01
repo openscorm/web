@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { AppShell } from "@/components/AppShell";
@@ -130,5 +131,152 @@ describe("AppShell chrome", () => {
 
     expect(heightOf(brand)).toBe("h-12");
     expect(heightOf(header)).toBe("h-12");
+  });
+});
+
+// Phone Menu Spec v1. jsdom applies no Tailwind, so the 768 px split is
+// pinned as classes (the sidebar shows from md, the button hides from md) and
+// the behaviour is exercised directly: the panel holds the sidebar's links,
+// closes on a link, on Escape and on any page change, and hands focus back.
+describe("AppShell phone menu", () => {
+  const learner: MeResponse = {
+    ...account,
+    isManager: false,
+    isLearner: true,
+    dispatchEnabled: false,
+  };
+
+  // A page body that can change the route the way a phone's back gesture
+  // does: from outside the menu.
+  function Navigator() {
+    const navigate = useNavigate();
+    return (
+      <button type="button" onClick={() => navigate("/library")}>
+        Go elsewhere
+      </button>
+    );
+  }
+
+  function renderAt(user: MeResponse, path = "/dashboard") {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(["auth", "me"], user);
+    return render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={[path]}>
+          <AppShell>
+            <Navigator />
+          </AppShell>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  }
+
+  it("shows the sidebar only from 768 px and the menu button only below it", async () => {
+    const { container } = renderAt(account);
+    const button = await screen.findByRole("button", { name: "Menu" });
+
+    expect(container.querySelector("aside")?.className).toMatch(/\bhidden\b.*\bmd:flex\b/);
+    expect(button.className).toMatch(/\bmd:hidden\b/);
+  });
+
+  it("opens a panel with the sidebar's links, lock chip and operator group", async () => {
+    renderAt({
+      ...account,
+      isOperator: true,
+      tenantType: "Trial",
+      dispatchEnabled: false,
+      dispatchGated: true,
+    });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Menu" }));
+    const panel = await screen.findByRole("dialog", { name: "Menu" });
+
+    const links = within(panel)
+      .getAllByRole("link")
+      .map((a) => a.textContent);
+    expect(links).toEqual([
+      "OpenSCORM",
+      "Dashboard",
+      "Library",
+      "DispatchPaid",
+      "Accounts",
+      "Reports",
+      "Billing",
+      "My courses",
+      "Dashboard",
+      "Accounts",
+      "Tenants",
+    ]);
+    expect(within(panel).getByText("Operators only")).toBeInTheDocument();
+  });
+
+  it("closes when a link is chosen and lands on that page", async () => {
+    renderAt(account);
+    await userEvent.click(await screen.findByRole("button", { name: "Menu" }));
+    const panel = await screen.findByRole("dialog", { name: "Menu" });
+
+    await userEvent.click(within(panel).getByRole("link", { name: "Reports" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("closes on Escape and gives focus back to the button", async () => {
+    renderAt(account);
+    const button = await screen.findByRole("button", { name: "Menu" });
+    await userEvent.click(button);
+    await screen.findByRole("dialog", { name: "Menu" });
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+  });
+
+  it("closes with its close button", async () => {
+    renderAt(account);
+    await userEvent.click(await screen.findByRole("button", { name: "Menu" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Close menu" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("closes on a page change it did not make", async () => {
+    renderAt(account);
+    await userEvent.click(await screen.findByRole("button", { name: "Menu" }));
+    await screen.findByRole("dialog", { name: "Menu" });
+
+    // Radix makes the page behind the panel inert, so the route changes from
+    // outside the event system, the way history does.
+    screen.getByRole("button", { name: "Go elsewhere", hidden: true }).click();
+
+    expect(await screen.findByRole("button", { name: "Menu" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("gives a learner with one link no menu button, and the mark goes to My courses", async () => {
+    const { container } = renderAt(learner, "/courses");
+    await screen.findByText("Go elsewhere");
+
+    expect(screen.queryByRole("button", { name: "Menu" })).not.toBeInTheDocument();
+    const mark = container.querySelector("header a");
+    expect(mark?.getAttribute("href")).toBe("/courses");
+    expect(mark?.className).toMatch(/\bmd:hidden\b/);
+  });
+
+  it("puts the theme choice in the account menu, for phones only", async () => {
+    renderAt(learner, "/courses");
+    await userEvent.click(await screen.findByRole("button", { name: /Ada Manager/ }));
+
+    const item = await screen.findByRole("menuitem", { name: /Switch to (dark|light) mode/ });
+    expect(item.className).toMatch(/\bmd:hidden\b/);
+    expect(screen.getByRole("menuitem", { name: "Settings" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeInTheDocument();
+  });
+
+  it("pads the content 16 px below 768 px and 24 px from it", async () => {
+    renderAt(account);
+    const body = await screen.findByText("Go elsewhere");
+
+    expect(body.closest("main > div")?.className).toMatch(/\bpx-4\b.*\bmd:px-6\b/);
   });
 });

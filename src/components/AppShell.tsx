@@ -6,6 +6,13 @@ import { EnvironmentBadge, EnvironmentRule } from "@/components/EnvironmentBadge
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { VerifyEmailBanner } from "@/components/VerifyEmailBanner";
 import {
+  Dialog,
+  DialogClose,
+  DialogPanelContent,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -14,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/useAuth";
+import { useTheme } from "@/hooks/useTheme";
 import { api } from "@/lib/api";
 import { tierLabel } from "@/lib/tiers";
 import type { MeResponse } from "@/lib/types";
@@ -76,6 +84,11 @@ export function AppShell({
       ]
     : [{ to: "/courses", label: "My courses" }];
 
+  // Phone Menu Spec v1: below 768 px the sidebar goes and a menu button opens
+  // the same links in a panel. A learner whose only link is My courses gets
+  // no button, since the mark in the top bar already goes there.
+  const phoneMenu = navItems.length > 1 || user.isOperator;
+
   return (
     // Column rather than row now: the environment rule sits above every piece
     // of chrome, including the sidebar, so it reads as a property of the whole
@@ -86,7 +99,7 @@ export function AppShell({
       <VerifyEmailBanner />
 
       <div className="flex min-h-0 flex-1">
-        <aside className="border-border flex w-56 shrink-0 flex-col border-r">
+        <aside className="border-border hidden w-56 shrink-0 flex-col border-r md:flex">
           {/* Same height as the topbar, so the rule under the brand and the
               rule under the header form one continuous line across the top of
               the app rather than meeting in a broken corner. Both
@@ -99,55 +112,22 @@ export function AppShell({
             <ThemeToggle className="-mr-1.5" />
           </div>
 
-          <nav className="flex-1 space-y-1 p-2">
-            {navItems.map((n) => (
-              <NavLink
-                key={n.to}
-                to={n.to}
-                className={({ isActive }) =>
-                  `block rounded-lg px-3 py-2 text-sm ${isActive ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`
-                }
-              >
-                {n.label}
-                {n.to === "/dispatch" && user.dispatchGated && (
-                  <span className="ml-2 inline-flex items-center gap-1 rounded bg-green-100 px-1.5 py-0.5 align-middle text-[10px] font-medium text-green-800 dark:bg-green-950/50 dark:text-green-300">
-                    <i className="fa-sharp fa-regular fa-lock" aria-hidden="true" />
-                    Paid
-                  </span>
-                )}
-              </NavLink>
-            ))}
-            {user.isOperator && (
-              <>
-                <div className="text-muted-foreground/70 px-3 pt-4 pb-1 text-xs font-semibold tracking-wide uppercase">
-                  Operators only
-                </div>
-                {[
-                  { to: "/operator/dashboard", label: "Dashboard" },
-                  { to: "/operator/accounts", label: "Accounts" },
-                  { to: "/operator/tenants", label: "Tenants" },
-                ].map((n) => (
-                  <NavLink
-                    key={n.to}
-                    to={n.to}
-                    className={({ isActive }) =>
-                      `block rounded-lg px-3 py-2 text-sm ${isActive ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`
-                    }
-                  >
-                    {n.label}
-                  </NavLink>
-                ))}
-              </>
-            )}
-          </nav>
+          <NavLinks user={user} items={navItems} className="flex-1 space-y-1 p-2" />
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <Topbar user={user} onSignOut={signOut} />
+          <Topbar
+            user={user}
+            home={home}
+            menuItems={phoneMenu ? navItems : null}
+            onSignOut={signOut}
+          />
           <main className="flex-1 overflow-auto">
             <div
               className={
-                align === "center" ? "mx-auto max-w-[80rem] px-6 py-8" : "max-w-[80rem] px-6 py-8"
+                align === "center"
+                  ? "mx-auto max-w-[80rem] px-4 py-8 md:px-6"
+                  : "max-w-[80rem] px-4 py-8 md:px-6"
               }
             >
               {children}
@@ -208,11 +188,124 @@ function ImpersonationBanner({ user }: { user: MeResponse }) {
   );
 }
 
-function Topbar({ user, onSignOut }: { user: MeResponse; onSignOut: () => void }) {
+type NavItem = { to: string; label: string };
+
+const operatorItems: NavItem[] = [
+  { to: "/operator/dashboard", label: "Dashboard" },
+  { to: "/operator/accounts", label: "Accounts" },
+  { to: "/operator/tenants", label: "Tenants" },
+];
+
+const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+  `block rounded-lg px-3 py-2 text-sm ${isActive ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`;
+
+// One list for the sidebar and the phone panel, so the two cannot drift:
+// same links, order, active state, Dispatch lock chip and operator group.
+function NavLinks({
+  user,
+  items,
+  onNavigate,
+  className,
+}: {
+  user: MeResponse;
+  items: NavItem[];
+  onNavigate?: () => void;
+  className?: string;
+}) {
+  return (
+    <nav className={className}>
+      {items.map((n) => (
+        <NavLink key={n.to} to={n.to} onClick={onNavigate} className={navLinkClass}>
+          {n.label}
+          {n.to === "/dispatch" && user.dispatchGated && (
+            <span className="ml-2 inline-flex items-center gap-1 rounded bg-green-100 px-1.5 py-0.5 align-middle text-[10px] font-medium text-green-800 dark:bg-green-950/50 dark:text-green-300">
+              <i className="fa-sharp fa-regular fa-lock" aria-hidden="true" />
+              Paid
+            </span>
+          )}
+        </NavLink>
+      ))}
+      {user.isOperator && (
+        <>
+          <div className="text-muted-foreground/70 px-3 pt-4 pb-1 text-xs font-semibold tracking-wide uppercase">
+            Operators only
+          </div>
+          {operatorItems.map((n) => (
+            <NavLink key={n.to} to={n.to} onClick={onNavigate} className={navLinkClass}>
+              {n.label}
+            </NavLink>
+          ))}
+        </>
+      )}
+    </nav>
+  );
+}
+
+// The panel stays open only for the location it was opened on, so any page
+// change closes it, the phone's back gesture included, with no effect to
+// keep in step. Radix moves focus into the panel, closes it on Escape and on
+// a tap outside, and returns focus to the button.
+function PhoneMenu({ user, home, items }: { user: MeResponse; home: string; items: NavItem[] }) {
+  const location = useLocation();
+  const [openedAt, setOpenedAt] = useState<string | null>(null);
+  const open = openedAt === location.key;
+  const close = () => setOpenedAt(null);
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => setOpenedAt(next ? location.key : null)}>
+      <DialogTrigger
+        aria-label="Menu"
+        className="hover:bg-muted text-muted-foreground hover:text-foreground focus-visible:ring-primary -ml-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg focus-visible:ring-2 focus-visible:outline-none md:hidden"
+      >
+        <i className="fa-sharp fa-regular fa-bars" aria-hidden="true" />
+      </DialogTrigger>
+      <DialogPanelContent aria-describedby={undefined}>
+        <DialogTitle className="sr-only">Menu</DialogTitle>
+        <div className="border-border flex h-12 shrink-0 items-center justify-between border-b px-4">
+          <Link to={home} onClick={close} className="flex items-center gap-2 text-lg font-bold">
+            <BrandMark className="h-6 w-6" />
+            <span>OpenSCORM</span>
+          </Link>
+          <DialogClose
+            aria-label="Close menu"
+            className="text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-primary -mr-2 inline-flex h-10 w-10 items-center justify-center rounded-lg focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <i className="fa-sharp fa-regular fa-xmark" aria-hidden="true" />
+          </DialogClose>
+        </div>
+        <NavLinks
+          user={user}
+          items={items}
+          onNavigate={close}
+          className="flex-1 space-y-1 overflow-y-auto p-2"
+        />
+      </DialogPanelContent>
+    </Dialog>
+  );
+}
+
+function Topbar({
+  user,
+  home,
+  menuItems,
+  onSignOut,
+}: {
+  user: MeResponse;
+  home: string;
+  // Null when the phone menu would hold a single link.
+  menuItems: NavItem[] | null;
+  onSignOut: () => void;
+}) {
   return (
     // h-12 is shared with the sidebar brand block so the two bottom rules meet
     // cleanly at the top-left corner of the content area.
     <header className="border-border flex h-12 shrink-0 items-center gap-2 border-b px-4">
+      {menuItems && <PhoneMenu user={user} home={home} items={menuItems} />}
+      {/* The sidebar's brand, for the widths that have no sidebar. */}
+      <Link to={home} className="flex items-center gap-2 font-bold md:hidden">
+        <BrandMark className="h-6 w-6" />
+        <span>OpenSCORM</span>
+      </Link>
       <EnvironmentBadge environment={user.environment} />
 
       <div className="ml-auto flex items-center gap-1">
@@ -229,6 +322,11 @@ function UserMenu({ user, onSignOut }: { user: MeResponse; onSignOut: () => void
   // empty until the follow-up /me resolves them, so nothing here may assume a
   // field is present.
   const displayName = user.name || user.email || "Account";
+  // Below 768 px the sidebar and its theme control are gone, so the choice
+  // lives here for everyone (Phone Menu Spec v1, item 6). The label reads
+  // the page itself, since the sidebar's control may have changed it.
+  const { set: setTheme } = useTheme();
+  const isDark = () => document.documentElement.classList.contains("dark");
 
   return (
     <DropdownMenu>
@@ -250,6 +348,12 @@ function UserMenu({ user, onSignOut }: { user: MeResponse; onSignOut: () => void
           )}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem
+          className="md:hidden"
+          onSelect={() => setTheme(isDark() ? "light" : "dark")}
+        >
+          {isDark() ? "Switch to light mode" : "Switch to dark mode"}
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => nav("/settings")}>Settings</DropdownMenuItem>
         <DropdownMenuItem onSelect={onSignOut}>Sign out</DropdownMenuItem>
       </DropdownMenuContent>
