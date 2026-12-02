@@ -163,9 +163,9 @@ export function TrustPage() {
               >
                 {DISCLOSURE_EMAIL}
               </a>
-              . We will acknowledge your report, keep you updated while we fix it, and credit you if
-              you would like. Please give us a reasonable window to remediate before disclosing
-              publicly.
+              . We will acknowledge your report, keep you updated while we fix it, and, if you'd
+              like, thank you by name on this page once it's fixed. Please give us a reasonable
+              window to remediate before disclosing publicly.
             </p>
           </section>
         </div>

@@ -94,7 +94,7 @@ export const STATUS_LABEL: Record<ControlStatus, string> = {
  * mirrors the marketing site's /trust, so this carries its date when the two
  * match.
  */
-export const TRUST_LAST_REVIEWED = "2026-10-11";
+export const TRUST_LAST_REVIEWED = "2026-12-02";
 
 /** Where to report a suspected vulnerability. */
 export const DISCLOSURE_EMAIL = "security@openscorm.com";
@@ -301,7 +301,8 @@ export const SUBPROCESSORS: Subprocessor[] = [
   },
   {
     name: "Mailgun",
-    purpose: "Transactional email (verification and password reset)",
+    purpose:
+      "Transactional email from the app, including email verification, password resets, learner sign-in links and invitations",
     location: "United States",
     data: "Recipient email address and message contents",
   },
