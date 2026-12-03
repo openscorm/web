@@ -30,7 +30,7 @@ vi.mock("@/hooks/useAuth", () => ({
 }));
 
 const REFUSAL =
-  "1 dispatch of this course are not revoked, and deleting the course would stop every copy already in a client's LMS. Revoke them on the Dispatch page in the app, then delete the course.";
+  "1 dispatch of this course is not revoked, and deleting the course would stop every copy already in a client's LMS. Revoke it on the Dispatch page in the app, then delete the course.";
 
 const COURSE = {
   courseKey: 573,
