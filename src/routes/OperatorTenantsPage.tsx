@@ -64,7 +64,7 @@ interface OperatorTenantsResponse {
 }
 
 const PAGE_SIZE = 20;
-const COLUMN_COUNT = 11;
+const COLUMN_COUNT = 9;
 
 const VIEWS = [
   {
@@ -207,14 +207,11 @@ function daysAgo(value: string): number {
   return Math.round((today - thenDay) / 86_400_000);
 }
 
-// A tenant last seen on the day it signed up never came back. Today wins over
-// that, since a tenant that signed up this morning has had no chance to.
-function lastActiveNote(lastActivityAt: string | null, createdAt: string): string | null {
-  if (!lastActivityAt) return null;
+// How long ago the last activity was, as a short note beside its date.
+function lastActiveNote(lastActivityAt: string): string {
   const days = daysAgo(lastActivityAt);
-  if (days <= 0) return "Today";
-  if (formatDate(lastActivityAt) === formatDate(createdAt)) return "Signup day only";
-  if (days === 1) return "Yesterday";
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
   return `${days} days ago`;
 }
 
@@ -449,7 +446,7 @@ export function OperatorTenantsPage() {
             </div>
           </div>
 
-          <Table className="min-w-[1140px]">
+          <Table className="min-w-[980px]">
             <TableHeader>
               <TableRow>
                 <TableHead className={cn(HEAD, "pl-4")}>Tenant</TableHead>
@@ -457,13 +454,13 @@ export function OperatorTenantsPage() {
                 <TableHead className={HEAD}>Courses</TableHead>
                 <TableHead className={HEAD}>Accounts</TableHead>
                 <TableHead className={cn(HEAD, "text-right")}>Enrollments</TableHead>
-                <TableHead className={cn(HEAD, "text-right")}>Storage</TableHead>
                 <TableHead className={cn(HEAD, "text-right")}>
-                  <EgressHeading />
+                  Storage <EgressHeading />
                 </TableHead>
                 <TableHead className={cn(HEAD, "text-right")}>API today</TableHead>
-                <TableHead className={cn(HEAD, "pl-5")}>Created</TableHead>
-                <TableHead className={HEAD}>Last active</TableHead>
+                <TableHead className={cn(HEAD, "pl-5")}>
+                  Last active <span className="font-normal">/ created</span>
+                </TableHead>
                 {/* relative: an sr-only label is absolutely positioned, and with no
                     positioned ancestor inside the scroll box it escapes the clip
                     and widens the whole page on a phone. */}
@@ -526,8 +523,8 @@ function EgressHeading() {
   return (
     <TooltipProvider>
       <Tooltip>
-        <TooltipTrigger className="focus-visible:ring-primary inline-flex cursor-help items-center gap-1 rounded focus-visible:ring-2 focus-visible:outline-none">
-          Egress
+        <TooltipTrigger className="focus-visible:ring-primary inline-flex cursor-help items-center gap-1 rounded font-normal focus-visible:ring-2 focus-visible:outline-none">
+          / egress
           <i
             className="fa-sharp fa-regular fa-circle-question text-[11px] opacity-60"
             aria-hidden="true"
@@ -543,7 +540,6 @@ function EgressHeading() {
 }
 
 function TenantRow({ tenant: t }: { tenant: OperatorTenantSummary }) {
-  const note = lastActiveNote(t.lastActivityAt, t.createdAt);
   const isPaid = t.tenantType !== "Trial";
 
   return (
@@ -588,26 +584,13 @@ function TenantRow({ tenant: t }: { tenant: OperatorTenantSummary }) {
       >
         {t.enrollmentCount.toLocaleString()}
       </TableCell>
-      <SizeCell kb={t.storageKb} />
-      <SizeCell kb={t.egressKb} />
+      <SizeCell storageKb={t.storageKb} egressKb={t.egressKb} />
       <TableCell
         className={cn(CELL, MONO, "text-right whitespace-nowrap", t.apiCallsToday === 0 && FAINT)}
       >
         {t.apiCallsToday.toLocaleString()}
       </TableCell>
-      <TableCell className={cn(CELL, MONO, "pl-5 whitespace-nowrap")}>
-        {formatDate(t.createdAt)}
-      </TableCell>
-      <TableCell className={cn(CELL, "whitespace-nowrap")}>
-        {t.lastActivityAt ? (
-          <>
-            <div className={MONO}>{formatDate(t.lastActivityAt)}</div>
-            {note && <div className="text-muted-foreground text-xs">{note}</div>}
-          </>
-        ) : (
-          <span className="text-muted-foreground">Never</span>
-        )}
-      </TableCell>
+      <ActivityCell lastActivityAt={t.lastActivityAt} createdAt={t.createdAt} />
       <TableCell className="w-12 pr-4 pl-0 text-right">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -668,10 +651,60 @@ function Usage({ used, limit, waived }: { used: number; limit: number; waived: b
   );
 }
 
-function SizeCell({ kb }: { kb: number }) {
+// Storage over egress. A tenant with neither shows one faint dash; once
+// either is above zero both lines show, a zero reading as a dash.
+function SizeCell({ storageKb, egressKb }: { storageKb: number; egressKb: number }) {
+  const size = (kb: number) => (kb === 0 ? <span className={FAINT}>-</span> : formatKb(kb));
+
   return (
-    <TableCell className={cn(CELL, MONO, "text-right whitespace-nowrap", kb === 0 && FAINT)}>
-      {kb === 0 ? "-" : formatKb(kb)}
+    <TableCell className={cn(CELL, "text-right whitespace-nowrap")}>
+      <div className={MONO}>{size(storageKb)}</div>
+      {(storageKb > 0 || egressKb > 0) && (
+        <div className="text-muted-foreground text-xs">
+          Egress <span className="font-mono">{size(egressKb)}</span>
+        </div>
+      )}
+    </TableCell>
+  );
+}
+
+// The last activity with how long ago it was, over the signup date. A tenant
+// last seen on the day it signed up reads "Created same day" instead, since
+// that is the point worth seeing: it never came back.
+function ActivityCell({
+  lastActivityAt,
+  createdAt,
+}: {
+  lastActivityAt: string | null;
+  createdAt: string;
+}) {
+  const sameDay = lastActivityAt !== null && formatDate(lastActivityAt) === formatDate(createdAt);
+
+  return (
+    <TableCell className={cn(CELL, "pl-5 whitespace-nowrap")}>
+      <div>
+        {lastActivityAt ? (
+          <>
+            <span className={MONO}>{formatDate(lastActivityAt)}</span>
+            {!sameDay && (
+              <span className="text-muted-foreground ml-1.5 text-xs">
+                {lastActiveNote(lastActivityAt)}
+              </span>
+            )}
+          </>
+        ) : (
+          <span className="text-muted-foreground">Never</span>
+        )}
+      </div>
+      <div className="text-muted-foreground text-xs">
+        {sameDay ? (
+          "Created same day"
+        ) : (
+          <>
+            Created <span className="font-mono">{formatDate(createdAt)}</span>
+          </>
+        )}
+      </div>
     </TableCell>
   );
 }

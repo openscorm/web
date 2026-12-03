@@ -129,14 +129,35 @@ describe("OperatorTenantsPage rows", () => {
     expect(within(acmeRow).getByText("acme")).toBeInTheDocument();
     expect(within(acmeRow).getByText("Full")).toBeInTheDocument();
     expect(within(acmeRow).getByText("2.0 GB")).toBeInTheDocument();
-    expect(within(acmeRow).getByText("500.0 MB")).toBeInTheDocument();
+    expect(within(acmeRow).getByText("500.0 MB").parentElement).toHaveTextContent(
+      "Egress 500.0 MB",
+    );
     expect(within(acmeRow).getByText("1,234")).toBeInTheDocument();
-    expect(within(acmeRow).getByText("Today")).toBeInTheDocument();
+    expect(within(acmeRow).getByText("today")).toBeInTheDocument();
+    expect(within(acmeRow).getByText("2026-08-01").parentElement).toHaveTextContent(
+      "Created 2026-08-01",
+    );
 
+    // Last seen on its signup day, with nothing stored or served.
     const quietRow = screen.getByText("Quiet Co").closest("tr")!;
     expect(within(quietRow).queryByText("Full")).not.toBeInTheDocument();
-    expect(within(quietRow).getByText("Signup day only")).toBeInTheDocument();
-    expect(within(quietRow).getAllByText("-")).toHaveLength(2);
+    expect(within(quietRow).getByText("Created same day")).toBeInTheDocument();
+    expect(within(quietRow).queryByText(/days ago|today|yesterday/)).not.toBeInTheDocument();
+    expect(within(quietRow).getAllByText("-")).toHaveLength(1);
+    expect(within(quietRow).queryByText(/Egress/)).not.toBeInTheDocument();
+  });
+
+  it("shows egress as a dash once storage is above zero", async () => {
+    tenants = [{ ...quiet, storageKb: 2048, lastActivityAt: "2026-08-03T11:00:00+00:00" }];
+    renderPage();
+
+    const row = (await screen.findByText("Quiet Co", {}, { timeout: 3000 })).closest("tr")!;
+    expect(within(row).getByText("2.0 MB")).toBeInTheDocument();
+    expect(within(row).getByText(/Egress/)).toHaveTextContent("Egress -");
+    expect(within(row).getByText(/\d+ days ago/)).toBeInTheDocument();
+    expect(within(row).getByText("2026-08-01").parentElement).toHaveTextContent(
+      "Created 2026-08-01",
+    );
   });
 
   it("counts the quick views and sums the visible enrollments", async () => {
