@@ -1,4 +1,5 @@
 import { useTheme } from "@/hooks/useTheme";
+import { cn } from "@/lib/cn";
 
 // One theme control for every surface: the lobby chrome (login, register,
 // forgot, reset, enroll) and the authenticated shell. Geometry mirrors the
@@ -21,7 +22,10 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
       onClick={toggle}
       aria-label={label}
       title={label}
-      className={`text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-primary inline-flex items-center rounded-lg p-2.5 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none ${className}`}
+      className={cn(
+        "text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-primary inline-flex items-center rounded-lg p-2.5 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none",
+        className,
+      )}
     >
       {theme === "dark" ? <SunIcon /> : <MoonIcon />}
     </button>

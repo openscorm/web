@@ -27,6 +27,8 @@
 
   --color-success: rgb(22 163 74);
   --color-warning: #f5a623;
+  /* Tailwind amber-700, about 5:1 on white, where #f5a623 is about 2:1. */
+  --color-warning-strong: #b45309;
   --color-danger: #e74c3c;
 }
 
@@ -54,6 +56,7 @@
 
   --color-success: rgb(34 197 94);
   --color-warning: #facc15;
+  --color-warning-strong: #fbbf24;
   --color-danger: #f87171;
 }
 

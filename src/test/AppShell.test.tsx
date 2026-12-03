@@ -29,13 +29,13 @@ const account: MeResponse = {
   environment: "live",
 };
 
-function renderShell(user: MeResponse) {
+function renderShell(user: MeResponse, path = "/dashboard") {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   qc.setQueryData(["auth", "me"], user);
 
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={["/dashboard"]}>
+      <MemoryRouter initialEntries={[path]}>
         <AppShell>
           <div>Page body</div>
         </AppShell>
@@ -131,6 +131,36 @@ describe("AppShell chrome", () => {
 
     expect(heightOf(brand)).toBe("h-12");
     expect(heightOf(header)).toBe("h-12");
+  });
+
+  it("places an operator page in the breadcrumb under its group", async () => {
+    renderShell({ ...account, isOperator: true }, "/operator/tenants");
+
+    const crumbs = await screen.findByRole("navigation", { name: "Breadcrumb" });
+    expect(within(crumbs).getByText("Operator")).toBeInTheDocument();
+    expect(within(crumbs).getByText("Tenants")).toHaveAttribute("aria-current", "page");
+  });
+
+  it("links the breadcrumb back to the list from a page below it", async () => {
+    renderShell({ ...account, isOperator: true }, "/operator/tenants/42");
+
+    const crumbs = await screen.findByRole("navigation", { name: "Breadcrumb" });
+    expect(within(crumbs).getByRole("link", { name: "Tenants" })).toHaveAttribute(
+      "href",
+      "/operator/tenants",
+    );
+  });
+
+  it("puts the theme control in the topbar from 768 px", async () => {
+    const { container } = renderShell(account);
+    await screen.findByText("Page body");
+
+    const toggle = within(container.querySelector("header")!).getByRole("button", {
+      name: /Switch to (dark|light) mode/,
+    });
+    expect(toggle.className).toMatch(/\bhidden\b/);
+    expect(toggle.className).toMatch(/\bmd:inline-flex\b/);
+    expect(container.querySelector("aside")!.querySelector("button")).toBeNull();
   });
 });
 

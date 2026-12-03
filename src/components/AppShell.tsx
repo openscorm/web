@@ -63,26 +63,26 @@ export function AppShell({
   const home = isManager ? "/dashboard" : "/courses";
   const navItems = isManager
     ? [
-        { to: "/dashboard", label: "Dashboard" },
-        { to: "/library", label: "Library" },
+        { to: "/dashboard", label: "Dashboard", icon: "fa-house" },
+        { to: "/library", label: "Library", icon: "fa-book-open" },
         // Dispatch hides entirely where the environment switches it off
         // On Free it stays visible but gated: the entry
         // carries a lock chip and RequireDispatch routes it to the upgrade
         // landing instead of the console. Either way the route guard, not the
         // hidden nav item, is what a typed URL runs into.
         ...(user.dispatchEnabled || user.dispatchGated
-          ? [{ to: "/dispatch", label: "Dispatch" }]
+          ? [{ to: "/dispatch", label: "Dispatch", icon: "fa-paper-plane" }]
           : []),
-        { to: "/accounts", label: "Accounts" },
-        { to: "/reports", label: "Reports" },
-        { to: "/billing", label: "Billing" },
+        { to: "/accounts", label: "Accounts", icon: "fa-users" },
+        { to: "/reports", label: "Reports", icon: "fa-chart-pie" },
+        { to: "/billing", label: "Billing", icon: "fa-credit-card" },
         // Last, and deliberately apart from Library. Library is the tenant's
         // courses as a manager administers them; this is the same person as a
         // learner, and it is the page the player exits to - unreachable from
         // the chrome until now unless you typed the URL.
-        { to: "/courses", label: "My courses" },
+        { to: "/courses", label: "My courses", icon: "fa-graduation-cap" },
       ]
-    : [{ to: "/courses", label: "My courses" }];
+    : [{ to: "/courses", label: "My courses", icon: "fa-graduation-cap" }];
 
   // Phone Menu Spec v1: below 768 px the sidebar goes and a menu button opens
   // the same links in a panel. A learner whose only link is My courses gets
@@ -104,12 +104,11 @@ export function AppShell({
               rule under the header form one continuous line across the top of
               the app rather than meeting in a broken corner. Both
               carry h-12; changing one without the other reopens the defect. */}
-          <div className="border-border flex h-12 shrink-0 items-center justify-between border-b px-4">
+          <div className="border-border flex h-12 shrink-0 items-center border-b px-4">
             <Link to={home} className="flex items-center gap-2 text-lg font-bold">
               <BrandMark className="h-6 w-6" />
               <span>OpenSCORM</span>
             </Link>
-            <ThemeToggle className="-mr-1.5" />
           </div>
 
           <NavLinks user={user} items={navItems} className="flex-1 space-y-1 p-2" />
@@ -119,6 +118,7 @@ export function AppShell({
           <Topbar
             user={user}
             home={home}
+            navItems={navItems}
             menuItems={phoneMenu ? navItems : null}
             onSignOut={signOut}
           />
@@ -188,16 +188,30 @@ function ImpersonationBanner({ user }: { user: MeResponse }) {
   );
 }
 
-type NavItem = { to: string; label: string };
+// icon is a Font Awesome glyph name, drawn in the sharp regular style.
+type NavItem = { to: string; label: string; icon: string };
 
 const operatorItems: NavItem[] = [
-  { to: "/operator/dashboard", label: "Dashboard" },
-  { to: "/operator/accounts", label: "Accounts" },
-  { to: "/operator/tenants", label: "Tenants" },
+  { to: "/operator/dashboard", label: "Dashboard", icon: "fa-gauge" },
+  { to: "/operator/accounts", label: "Accounts", icon: "fa-user-shield" },
+  { to: "/operator/tenants", label: "Tenants", icon: "fa-building" },
 ];
 
+// The active item is a tint with a rule down its left edge rather than a
+// solid pill, so the page's own primary buttons stay the loudest green on
+// screen. Its text takes the link colour, which matches primary in light
+// mode and stays readable on the dark sidebar, where primary green does not.
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `block rounded-lg px-3 py-2 text-sm ${isActive ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`;
+  `group flex items-center gap-2.5 rounded-lg px-3 py-[7px] text-sm transition-colors ${isActive ? "bg-primary/12 text-link font-semibold shadow-[inset_2px_0_0_0_var(--color-primary)]" : "text-foreground hover:bg-muted font-medium"}`;
+
+function NavIcon({ icon }: { icon: string }) {
+  return (
+    <i
+      className={`fa-sharp fa-regular ${icon} w-4 shrink-0 text-center text-[13px] opacity-60 group-aria-[current=page]:opacity-100`}
+      aria-hidden="true"
+    />
+  );
+}
 
 // One list for the sidebar and the phone panel, so the two cannot drift:
 // same links, order, active state, Dispatch lock chip and operator group.
@@ -216,6 +230,7 @@ function NavLinks({
     <nav className={className}>
       {items.map((n) => (
         <NavLink key={n.to} to={n.to} onClick={onNavigate} className={navLinkClass}>
+          <NavIcon icon={n.icon} />
           {n.label}
           {n.to === "/dispatch" && user.dispatchGated && (
             <span className="ml-2 inline-flex items-center gap-1 rounded bg-green-100 px-1.5 py-0.5 align-middle text-[10px] font-medium text-green-800 dark:bg-green-950/50 dark:text-green-300">
@@ -227,11 +242,13 @@ function NavLinks({
       ))}
       {user.isOperator && (
         <>
-          <div className="text-muted-foreground/70 px-3 pt-4 pb-1 text-xs font-semibold tracking-wide uppercase">
+          <div className="border-border text-muted-foreground/70 mt-3 flex items-center gap-1.5 border-t px-3 pt-4 pb-1 text-xs font-semibold tracking-wide uppercase">
+            <i className="fa-sharp fa-regular fa-lock text-[10px]" aria-hidden="true" />
             Operators only
           </div>
           {operatorItems.map((n) => (
             <NavLink key={n.to} to={n.to} onClick={onNavigate} className={navLinkClass}>
+              <NavIcon icon={n.icon} />
               {n.label}
             </NavLink>
           ))}
@@ -287,11 +304,13 @@ function PhoneMenu({ user, home, items }: { user: MeResponse; home: string; item
 function Topbar({
   user,
   home,
+  navItems,
   menuItems,
   onSignOut,
 }: {
   user: MeResponse;
   home: string;
+  navItems: NavItem[];
   // Null when the phone menu would hold a single link.
   menuItems: NavItem[] | null;
   onSignOut: () => void;
@@ -306,12 +325,62 @@ function Topbar({
         <BrandMark className="h-6 w-6" />
         <span>OpenSCORM</span>
       </Link>
+      <Breadcrumb navItems={navItems} isOperator={user.isOperator} />
       <EnvironmentBadge environment={user.environment} />
 
       <div className="ml-auto flex items-center gap-1">
+        {/* Below 768 px the account menu carries the theme choice instead. */}
+        <ThemeToggle className="hidden p-1.5 md:inline-flex" />
         <UserMenu user={user} onSignOut={onSignOut} />
       </div>
     </header>
+  );
+}
+
+// Where the page sits in the sidebar: the operator group, then the item.
+// Below an item's own page (a tenant's detail page under Tenants) the item
+// becomes a link back to it. Pages the sidebar does not list show nothing,
+// and phones, whose topbar holds the brand instead, never show it.
+function Breadcrumb({ navItems, isOperator }: { navItems: NavItem[]; isOperator: boolean }) {
+  const { pathname } = useLocation();
+  const candidates = [
+    ...navItems.map((item) => ({ item, group: null as string | null })),
+    ...(isOperator ? operatorItems.map((item) => ({ item, group: "Operator" })) : []),
+  ];
+  const match = candidates
+    .filter(({ item }) => pathname === item.to || pathname.startsWith(`${item.to}/`))
+    .sort((a, b) => b.item.to.length - a.item.to.length)[0];
+  if (!match) return null;
+
+  const below = pathname !== match.item.to;
+  return (
+    <nav aria-label="Breadcrumb" className="hidden min-w-0 md:block">
+      <ol className="flex items-center gap-2 text-[0.875rem]">
+        {match.group && (
+          <li className="text-muted-foreground flex items-center gap-2">
+            {match.group}
+            <i
+              className="fa-sharp fa-regular fa-chevron-right text-[9px] opacity-60"
+              aria-hidden="true"
+            />
+          </li>
+        )}
+        <li className="truncate">
+          {below ? (
+            <Link
+              to={match.item.to}
+              className="text-muted-foreground hover:text-foreground hover:underline"
+            >
+              {match.item.label}
+            </Link>
+          ) : (
+            <span aria-current="page" className="text-foreground font-medium">
+              {match.item.label}
+            </span>
+          )}
+        </li>
+      </ol>
+    </nav>
   );
 }
 
@@ -322,9 +391,9 @@ function UserMenu({ user, onSignOut }: { user: MeResponse; onSignOut: () => void
   // empty until the follow-up /me resolves them, so nothing here may assume a
   // field is present.
   const displayName = user.name || user.email || "Account";
-  // Below 768 px the sidebar and its theme control are gone, so the choice
-  // lives here for everyone (Phone Menu Spec v1, item 6). The label reads
-  // the page itself, since the sidebar's control may have changed it.
+  // Below 768 px the topbar's theme control is hidden, so the choice lives
+  // here for everyone (Phone Menu Spec v1, item 6). The label reads the page
+  // itself, since the topbar's control may have changed it.
   const { set: setTheme } = useTheme();
   const isDark = () => document.documentElement.classList.contains("dark");
   // Held here so every open re-renders this menu and the label reads the page
