@@ -327,9 +327,14 @@ function UserMenu({ user, onSignOut }: { user: MeResponse; onSignOut: () => void
   // the page itself, since the sidebar's control may have changed it.
   const { set: setTheme } = useTheme();
   const isDark = () => document.documentElement.classList.contains("dark");
+  // Held here so every open re-renders this menu and the label reads the page
+  // as it is now. useTheme applies the class in an effect after the render
+  // that changed it, so a label read on that render named the old theme, and
+  // an open that re-rendered only the dropdown kept showing it.
+  const [open, setOpen] = useState(false);
 
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger className="hover:bg-muted text-muted-foreground hover:text-foreground flex h-8 items-center gap-1.5 rounded-lg px-2 text-sm">
         <i className="fa-sharp fa-regular fa-circle-user" aria-hidden="true" />
         <span className="hidden max-w-40 truncate sm:inline">{displayName}</span>

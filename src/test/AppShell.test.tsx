@@ -273,6 +273,37 @@ describe("AppShell phone menu", () => {
     expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeInTheDocument();
   });
 
+  // Found on a phone: after switching to light, the item still said "Switch to
+  // light mode". The theme class lands in an effect after the render that
+  // chose it, so a label read on that render named the old theme, and opening
+  // the menu again did not re-read it.
+  it("names the other theme each time the account menu opens", async () => {
+    localStorage.setItem("theme", "dark");
+    try {
+      renderAt(learner, "/courses");
+      const user = userEvent.setup();
+      const openMenu = async () =>
+        user.click(await screen.findByRole("button", { name: /Ada Manager/ }));
+
+      await openMenu();
+      await user.click(await screen.findByRole("menuitem", { name: "Switch to light mode" }));
+      expect(document.documentElement.classList.contains("dark")).toBe(false);
+
+      await openMenu();
+      await user.click(await screen.findByRole("menuitem", { name: "Switch to dark mode" }));
+      expect(document.documentElement.classList.contains("dark")).toBe(true);
+
+      await openMenu();
+      expect(
+        await screen.findByRole("menuitem", { name: "Switch to light mode" }),
+      ).toBeInTheDocument();
+    } finally {
+      localStorage.removeItem("theme");
+      document.cookie = "theme=; max-age=0; path=/";
+      document.documentElement.classList.remove("dark");
+    }
+  });
+
   it("pads the content 16 px below 768 px and 24 px from it", async () => {
     renderAt(account);
     const body = await screen.findByText("Go elsewhere");

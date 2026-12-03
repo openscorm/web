@@ -35,6 +35,11 @@ interface ConfirmDialogProps {
   busyLabel?: string;
   cancelLabel?: string;
   busy?: boolean;
+  /**
+   * Why the action was refused, from the server. Shown above the buttons, and the dialog stays
+   * open, so the person reads the reason where they asked rather than finding nothing changed.
+   */
+  error?: string | null;
   onConfirm: () => void;
 }
 
@@ -48,6 +53,7 @@ export function ConfirmDialog({
   busyLabel,
   cancelLabel = "Cancel",
   busy = false,
+  error,
   onConfirm,
 }: ConfirmDialogProps) {
   return (
@@ -57,6 +63,14 @@ export function ConfirmDialog({
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
+        {error && (
+          <div
+            role="alert"
+            className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
+          >
+            {error}
+          </div>
+        )}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
             {cancelLabel}

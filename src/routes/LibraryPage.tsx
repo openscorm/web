@@ -121,6 +121,8 @@ export function LibraryPage() {
   const [pendingDelete, setPendingDelete] = useState<{ courseSlug: string; title: string } | null>(
     null,
   );
+  // Why the server refused the delete, such as a course with live dispatches.
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const list = useQuery({
     queryKey: ["tenants", tenantKey, "courses"],
@@ -230,6 +232,15 @@ export function LibraryPage() {
       api<void>(`/api/tenants/${tenantKey}/courses/${encodeURIComponent(slug)}`, {
         method: "DELETE",
       }),
+    onMutate: () => setDeleteError(null),
+    onError: (err) => {
+      if (err instanceof ApiError && err.problem) {
+        const p = err.problem as ProblemResponse;
+        setDeleteError(p.detail ?? p.title ?? "Delete failed.");
+      } else {
+        setDeleteError("Delete failed.");
+      }
+    },
     onSuccess: async (_, slug) => {
       setPendingDelete(null);
       // A deleted course has no link left to share.
@@ -588,13 +599,17 @@ export function LibraryPage() {
       <ConfirmDialog
         open={pendingDelete !== null}
         onOpenChange={(open) => {
-          if (!open) setPendingDelete(null);
+          if (!open) {
+            setPendingDelete(null);
+            setDeleteError(null);
+          }
         }}
         title={`Delete "${pendingDelete?.title ?? ""}"?`}
-        description="This removes the package and all learner progress. It cannot be undone."
+        description="This removes the package and any assignments nobody has opened. Records of learners who opened it stay in reports. It cannot be undone."
         confirmLabel="Delete course"
         busyLabel="Deleting…"
         busy={remove.isPending}
+        error={deleteError}
         onConfirm={() => {
           if (pendingDelete) remove.mutate(pendingDelete.courseSlug);
         }}
