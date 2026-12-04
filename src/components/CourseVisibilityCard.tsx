@@ -51,7 +51,7 @@ export function CourseVisibilityCard({ user }: { user: MeResponse }) {
       : "Learners see every course in your library";
 
   return (
-    <div className="border-border bg-card mx-auto mt-6 max-w-xl rounded-xl border p-6">
+    <div className="border-border bg-card mt-6 max-w-xl rounded-xl border p-6">
       <div className="flex items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold">Course visibility</h2>

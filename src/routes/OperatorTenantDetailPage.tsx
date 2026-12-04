@@ -288,7 +288,7 @@ export function OperatorTenantDetailPage() {
   });
 
   return (
-    <AppShell align="left">
+    <AppShell>
       <PageHeader
         className="mb-6"
         title={t ? `Tenant: ${t.tenantName}` : "Tenant"}

@@ -42,7 +42,7 @@ export function OperatorAccountsPage() {
   });
 
   return (
-    <AppShell align="left">
+    <AppShell>
       <PageHeader
         className="mb-6"
         title="Operator: Accounts"

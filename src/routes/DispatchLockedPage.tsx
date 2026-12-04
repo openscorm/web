@@ -59,7 +59,7 @@ export function DispatchLockedPage() {
         subtitle="Deliver your own courses into a client's LMS"
       />
 
-      <div className="border-border bg-card mx-auto max-w-xl rounded-xl border p-8">
+      <div className="border-border bg-card max-w-xl rounded-xl border p-8">
         <span className="inline-flex items-center gap-1.5 rounded bg-green-100 px-2 py-1 text-xs font-medium text-green-800 dark:bg-green-950/50 dark:text-green-300">
           <i className="fa-sharp fa-regular fa-lock" aria-hidden="true" />
           Available on any paid plan

@@ -55,7 +55,7 @@ export function TenantSecurityCard({ user }: { user: MeResponse }) {
   const busy = policy.isLoading || save.isPending;
 
   return (
-    <div className="border-border bg-card mx-auto mt-6 max-w-xl rounded-xl border p-6">
+    <div className="border-border bg-card mt-6 max-w-xl rounded-xl border p-6">
       <div className="flex items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold">Two-factor for your organization</h2>

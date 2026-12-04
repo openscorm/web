@@ -75,7 +75,7 @@ export function LearnerDetailPage() {
 
   if (detail.isLoading) {
     return (
-      <AppShell align="left">
+      <AppShell>
         <PageLoading />
       </AppShell>
     );
@@ -86,7 +86,7 @@ export function LearnerDetailPage() {
   // deliberately indistinguishable from here.
   if (detail.isError || !detail.data) {
     return (
-      <AppShell align="left">
+      <AppShell>
         <PageHeader
           className="mb-6"
           title="Learner not found"
@@ -117,7 +117,7 @@ export function LearnerDetailPage() {
   const columnCount = 8 + (hasAssignments ? 1 : 0);
 
   return (
-    <AppShell align="left">
+    <AppShell>
       <PageHeader className="mb-6" title={learner.name} subtitle={learner.email} />
 
       <div className="mb-6">

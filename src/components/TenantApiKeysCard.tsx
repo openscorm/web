@@ -81,7 +81,7 @@ export function TenantApiKeysCard({ user }: { user: MeResponse }) {
   }
 
   return (
-    <div className="border-border bg-card mx-auto mt-6 max-w-xl rounded-xl border p-6">
+    <div className="border-border bg-card mt-6 max-w-xl rounded-xl border p-6">
       <h2 className="text-lg font-semibold">API keys</h2>
       <p className="text-muted-foreground mt-1 text-sm">
         Server-to-server access to your organization, bounded by your plan&apos;s learner and course

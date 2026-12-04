@@ -55,7 +55,7 @@ export function AccountDetailPage() {
   const account = detail.data;
 
   return (
-    <AppShell align="left">
+    <AppShell>
       <PageHeader className="mb-6" title={account?.name ?? "Account"} subtitle={account?.email} />
 
       <div className="mb-4 flex items-center justify-between">

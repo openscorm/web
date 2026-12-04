@@ -30,15 +30,7 @@ import { loginPathFor } from "@/lib/returnPath";
 // Auth-gated wrapper for admin surfaces (Phase 2+). Sidebar mirrors the plan
 // doc: Dashboard / Library / Users / Billing / Operator. Session B fills in
 // the placeholder routes; Session A ships only Dashboard as a real page.
-export function AppShell({
-  children,
-  align = "center",
-}: {
-  children: ReactNode;
-  // Content-well alignment. Centered by default; search and detail pages pass
-  // "left" to sit flush-left within the width cap.
-  align?: "center" | "left";
-}) {
+export function AppShell({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   const location = useLocation();
   const qc = useQueryClient();
@@ -123,15 +115,10 @@ export function AppShell({
             onSignOut={signOut}
           />
           <main className="flex-1 overflow-auto">
-            <div
-              className={
-                align === "center"
-                  ? "mx-auto max-w-[80rem] px-4 py-8 md:px-6"
-                  : "max-w-[80rem] px-4 py-8 md:px-6"
-              }
-            >
-              {children}
-            </div>
+            {/* Every page hangs off the same left edge, beside the sidebar. A
+                centered well moves that edge whenever the window is wider than
+                the cap, so the page jumps sideways as you navigate. */}
+            <div className="max-w-[80rem] px-4 py-8 md:px-6">{children}</div>
           </main>
         </div>
       </div>

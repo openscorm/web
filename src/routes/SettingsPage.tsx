@@ -110,7 +110,7 @@ export function SettingsPage() {
         subtitle="Two-factor authentication, product analytics, and your organization's sign-in policy"
       />
 
-      <div className="border-border bg-card mx-auto max-w-xl rounded-xl border p-6">
+      <div className="border-border bg-card max-w-xl rounded-xl border p-6">
         <div className="flex items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold">Two-factor authentication</h2>

@@ -245,7 +245,7 @@ export function AccountsPage() {
   }
 
   return (
-    <AppShell align="left">
+    <AppShell>
       <PageHeader
         className="mb-6"
         title="Accounts"

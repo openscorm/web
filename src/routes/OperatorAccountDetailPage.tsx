@@ -151,7 +151,7 @@ export function OperatorAccountDetailPage() {
   const loginDrifted = !!form && form.login.trim() !== expectedLogin;
 
   return (
-    <AppShell align="left">
+    <AppShell>
       <PageHeader
         className="mb-6"
         title={a ? `Account: ${a.name}` : "Account"}

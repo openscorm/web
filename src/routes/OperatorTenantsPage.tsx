@@ -293,7 +293,7 @@ export function OperatorTenantsPage() {
   const enrollmentSum = data?.tenants.reduce((sum, t) => sum + t.enrollmentCount, 0) ?? 0;
 
   return (
-    <AppShell align="left">
+    <AppShell>
       <div className="space-y-5">
         <PageHeader
           title="Tenants"

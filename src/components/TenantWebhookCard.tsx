@@ -121,7 +121,7 @@ export function TenantWebhookCard({ user }: { user: MeResponse }) {
   }
 
   return (
-    <div className="border-border bg-card mx-auto mt-6 max-w-xl rounded-xl border p-6">
+    <div className="border-border bg-card mt-6 max-w-xl rounded-xl border p-6">
       <h2 className="text-lg font-semibold">Completion webhook</h2>
       <p className="text-muted-foreground mt-1 text-sm">
         A signed POST to your system each time a learner completes a course
