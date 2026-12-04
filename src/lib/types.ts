@@ -45,6 +45,10 @@ export interface MeResponse {
   // flag the server stamps on its own events. Optional for the same reason as
   // the two above.
   isTest?: boolean;
+  // Whether the tenant has a Stripe subscription to change in place. A paid
+  // plan set by hand has none, so the plan name alone cannot say. Optional:
+  // only /me carries it, and undefined keeps the plan-name rule.
+  hasSubscription?: boolean;
   // Product-analytics consent for managers and operators.
   // null is the server saying undecided, which is what opens the consent
   // moment; undefined is a payload from before the field shipped (or the

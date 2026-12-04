@@ -278,11 +278,11 @@ describe("LearnerImportCard", () => {
     await checkFile();
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "If everyone in this file opens a course this period, you'd be over your plan's cap. Nothing is blocked. How the cap works",
+      "If everyone in this file opens a course this period, you'd be over your plan's cap. Nothing is blocked. View plans",
     );
-    expect(screen.getByRole("link", { name: "How the cap works" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "View plans" })).toHaveAttribute(
       "href",
-      "/billing",
+      "/billing?from=import_preview",
     );
     expect(screen.getByRole("button", { name: "Import 2 learners" })).toBeEnabled();
   });

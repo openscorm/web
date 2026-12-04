@@ -103,9 +103,13 @@ export function PricingPage() {
   // outlined; every plan stays on offer.
   const suggestedTier = (search.get("tier") ?? "").toLowerCase();
   const qc = useQueryClient();
-  // A paid catalog tenant has a subscription to move in place; Free has
-  // nothing to move yet and Custom has no catalog price.
-  const subscribed = currentTier !== "" && currentTier !== "Trial" && currentTier !== "Custom";
+  // A paid catalog tenant with a subscription changes it in place; Free has
+  // nothing to move yet and Custom has no catalog price. A paid plan set by
+  // hand has no subscription either, so it buys through Checkout like Free,
+  // its own plan included. The server says which; a session from before it
+  // did keeps the plan-name rule.
+  const paidCatalogTier = currentTier !== "" && currentTier !== "Trial" && currentTier !== "Custom";
+  const subscribed = paidCatalogTier && (user?.hasSubscription ?? true);
   const [pending, setPending] = useState<{ tier: string; preview: PlanChangePreview } | null>(null);
   const [done, setDone] = useState<PlanChangeResult | null>(null);
   // An unconfirmed manager's refusal opens a dialog with a way out, rather
@@ -285,7 +289,7 @@ export function PricingPage() {
         </div>
       )}
 
-      {currentTier !== "Trial" && currentTier !== "Custom" && (
+      {subscribed && (
         <div className="mb-6">
           <button
             type="button"
@@ -360,7 +364,7 @@ export function PricingPage() {
                   <li>{t.courseLimit.toLocaleString()} courses</li>
                   <li>Up to {t.userLimit.toLocaleString()} active learners per billing period</li>
                 </ul>
-                {!isCurrent && (
+                {(!isCurrent || !subscribed) && (
                   <button
                     type="button"
                     onClick={() => {

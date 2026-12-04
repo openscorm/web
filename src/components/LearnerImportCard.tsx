@@ -160,8 +160,8 @@ function MeteredCapNote({
         >
           If everyone in this file opens a course this period, you'd be over your plan's cap.
           Nothing is blocked.{" "}
-          <Link to="/billing" className="font-medium underline">
-            How the cap works
+          <Link to="/billing?from=import_preview" className="font-medium underline">
+            View plans
           </Link>
         </div>
       )}
