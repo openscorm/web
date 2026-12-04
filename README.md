@@ -57,4 +57,4 @@ This repository is published from the private OpenSCORM platform monorepo, where
 
 GNU Affero General Public License v3.0. See [LICENSE](LICENSE).
 
-Copyright (c) 2025-2026 OpenSCORM.
+Copyright (c) 2025-2026 Threadwork Software Inc.
