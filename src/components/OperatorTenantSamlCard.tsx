@@ -170,255 +170,259 @@ export function OperatorTenantSamlCard({ tenantKey }: { tenantKey: string }) {
 
   return (
     <DetailCard title="Single sign-on">
-      {saml.isLoading && <p className="text-muted-foreground text-sm">Loading…</p>}
+      {/* DetailCard pads only its header; a body that is not a DetailGrid pads itself. */}
+      <div className="p-4">
+        {saml.isLoading && <p className="text-muted-foreground text-sm">Loading…</p>}
 
-      {saml.isError && (
-        <p className="text-sm text-red-700 dark:text-red-400" role="alert">
-          Could not load the single sign-on configuration.
-        </p>
-      )}
+        {saml.isError && (
+          <p className="text-sm text-red-700 dark:text-red-400" role="alert">
+            Could not load the single sign-on configuration.
+          </p>
+        )}
 
-      {error != null && (
-        <p className="mb-4 text-sm text-red-700 dark:text-red-400" role="alert">
-          {problemMessage(error, "That did not work. Try again.")}
-        </p>
-      )}
+        {error != null && (
+          <p className="mb-4 text-sm text-red-700 dark:text-red-400" role="alert">
+            {problemMessage(error, "That did not work. Try again.")}
+          </p>
+        )}
 
-      {current && !form && (
-        <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <span
-              className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${
-                current.isEnabled
-                  ? "bg-green-100 text-green-800 dark:bg-green-950/50 dark:text-green-300"
-                  : "bg-muted text-muted-foreground"
-              }`}
-            >
-              {!current.configured ? "Not configured" : current.isEnabled ? "On" : "Saved, off"}
-            </span>
-            {current.updatedAt && (
-              <span className="text-muted-foreground text-xs">
-                Updated {formatDateTime(current.updatedAt)}
+        {current && !form && (
+          <div>
+            <div className="flex flex-wrap items-center gap-3">
+              <span
+                className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${
+                  current.isEnabled
+                    ? "bg-green-100 text-green-800 dark:bg-green-950/50 dark:text-green-300"
+                    : "bg-muted text-muted-foreground"
+                }`}
+              >
+                {!current.configured ? "Not configured" : current.isEnabled ? "On" : "Saved, off"}
               </span>
-            )}
-          </div>
-
-          {!current.configured && (
-            <p className="text-muted-foreground mt-3 text-sm">
-              This organization signs in with a password. Add an identity provider to offer single
-              sign-on.
-            </p>
-          )}
-
-          {current.configured && (
-            <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[10rem_1fr]">
-              <dt className="text-muted-foreground">Entity id</dt>
-              <dd className="font-mono break-all">{current.idpEntityId}</dd>
-              <dt className="text-muted-foreground">Sign-in URL</dt>
-              <dd className="font-mono break-all">{current.idpSignInUrl}</dd>
-              {current.idpSignOutUrl && (
-                <>
-                  <dt className="text-muted-foreground">Sign-out URL</dt>
-                  <dd className="font-mono break-all">{current.idpSignOutUrl}</dd>
-                </>
+              {current.updatedAt && (
+                <span className="text-muted-foreground text-xs">
+                  Updated {formatDateTime(current.updatedAt)}
+                </span>
               )}
-              <dt className="text-muted-foreground">Certificate</dt>
-              <dd>
-                {current.hasCertificate ? "Stored" : "Missing"}
-                {current.hasNextCertificate && ", successor stored"}
-              </dd>
-              <dt className="text-muted-foreground">New accounts</dt>
-              <dd>{current.jitProvision ? "Created on first sign-in" : "Must already exist"}</dd>
-            </dl>
-          )}
+            </div>
 
-          <div className="mt-5 flex flex-wrap gap-2">
-            <button
-              type="button"
-              className={primaryBtn}
-              disabled={busy}
-              onClick={() => setForm(current.configured ? fromSaved(current) : blank())}
-            >
-              {current.configured ? "Edit provider" : "Add provider"}
-            </button>
+            {!current.configured && (
+              <p className="text-muted-foreground mt-3 text-sm">
+                This organization signs in with a password. Add an identity provider to offer single
+                sign-on.
+              </p>
+            )}
 
             {current.configured && (
-              <button
-                type="button"
-                className={secondaryBtn}
-                disabled={busy || !current.hasCertificate}
-                onClick={() => setEnabled.mutate(!current.isEnabled)}
-              >
-                {current.isEnabled ? "Switch off" : "Switch on"}
-              </button>
+              <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[10rem_1fr]">
+                <dt className="text-muted-foreground">Entity id</dt>
+                <dd className="font-mono break-all">{current.idpEntityId}</dd>
+                <dt className="text-muted-foreground">Sign-in URL</dt>
+                <dd className="font-mono break-all">{current.idpSignInUrl}</dd>
+                {current.idpSignOutUrl && (
+                  <>
+                    <dt className="text-muted-foreground">Sign-out URL</dt>
+                    <dd className="font-mono break-all">{current.idpSignOutUrl}</dd>
+                  </>
+                )}
+                <dt className="text-muted-foreground">Certificate</dt>
+                <dd>
+                  {current.hasCertificate ? "Stored" : "Missing"}
+                  {current.hasNextCertificate && ", successor stored"}
+                </dd>
+                <dt className="text-muted-foreground">New accounts</dt>
+                <dd>{current.jitProvision ? "Created on first sign-in" : "Must already exist"}</dd>
+              </dl>
             )}
 
-            {current.configured && !confirmingDelete && (
+            <div className="mt-5 flex flex-wrap gap-2">
               <button
                 type="button"
-                className={linkBtn}
+                className={primaryBtn}
                 disabled={busy}
-                onClick={() => setConfirmingDelete(true)}
+                onClick={() => setForm(current.configured ? fromSaved(current) : blank())}
               >
-                Remove
+                {current.configured ? "Edit provider" : "Add provider"}
               </button>
-            )}
-          </div>
 
-          {confirmingDelete && (
-            <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950/30">
-              <p className="text-sm">
-                Remove this provider? Everyone in the organization goes back to signing in with a
-                password, and its claimed domains are released for another organization to take.
-              </p>
-              <div className="mt-2 flex gap-2">
-                <button
-                  type="button"
-                  className={dangerBtn}
-                  disabled={remove.isPending}
-                  onClick={() => remove.mutate()}
-                >
-                  {remove.isPending ? "Removing…" : "Remove provider"}
-                </button>
+              {current.configured && (
                 <button
                   type="button"
                   className={secondaryBtn}
-                  disabled={remove.isPending}
-                  onClick={() => setConfirmingDelete(false)}
+                  disabled={busy || !current.hasCertificate}
+                  onClick={() => setEnabled.mutate(!current.isEnabled)}
                 >
-                  Cancel
+                  {current.isEnabled ? "Switch off" : "Switch on"}
                 </button>
-              </div>
-            </div>
-          )}
+              )}
 
-          <h3 className="mt-6 text-sm font-medium">Email domains</h3>
-          <p className="text-muted-foreground mt-1 text-xs">
-            Anyone signing in with an address at one of these is sent to this provider, once it is
-            switched on.
-          </p>
-
-          {current.domains.length === 0 && (
-            <p className="text-muted-foreground mt-2 text-sm">No domains claimed</p>
-          )}
-
-          <ul className="mt-2">
-            {current.domains.map((d) => (
-              <li key={d} className="flex items-center justify-between gap-4 py-1">
-                <span className="font-mono text-sm">{d}</span>
+              {current.configured && !confirmingDelete && (
                 <button
                   type="button"
                   className={linkBtn}
                   disabled={busy}
-                  onClick={() => releaseDomain.mutate(d)}
+                  onClick={() => setConfirmingDelete(true)}
                 >
-                  Release
+                  Remove
                 </button>
-              </li>
-            ))}
-          </ul>
+              )}
+            </div>
 
-          <div className="mt-3 flex flex-wrap items-end gap-2">
-            <label className="text-sm font-medium">
-              Add a domain
-              <input
-                className={inputClass}
-                value={domain}
-                placeholder="contoso.com"
-                onChange={(e) => setDomain(e.target.value)}
+            {confirmingDelete && (
+              <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950/30">
+                <p className="text-sm">
+                  Remove this provider? Everyone in the organization goes back to signing in with a
+                  password, and its claimed domains are released for another organization to take.
+                </p>
+                <div className="mt-2 flex gap-2">
+                  <button
+                    type="button"
+                    className={dangerBtn}
+                    disabled={remove.isPending}
+                    onClick={() => remove.mutate()}
+                  >
+                    {remove.isPending ? "Removing…" : "Remove provider"}
+                  </button>
+                  <button
+                    type="button"
+                    className={secondaryBtn}
+                    disabled={remove.isPending}
+                    onClick={() => setConfirmingDelete(false)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <h3 className="mt-6 text-sm font-medium">Email domains</h3>
+            <p className="text-muted-foreground mt-1 text-xs">
+              Anyone signing in with an address at one of these is sent to this provider, once it is
+              switched on.
+            </p>
+
+            {current.domains.length === 0 && (
+              <p className="text-muted-foreground mt-2 text-sm">No domains claimed</p>
+            )}
+
+            <ul className="mt-2">
+              {current.domains.map((d) => (
+                <li key={d} className="flex items-center justify-between gap-4 py-1">
+                  <span className="font-mono text-sm">{d}</span>
+                  <button
+                    type="button"
+                    className={linkBtn}
+                    disabled={busy}
+                    onClick={() => releaseDomain.mutate(d)}
+                  >
+                    Release
+                  </button>
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-3 flex flex-wrap items-end gap-2">
+              <label className="text-sm font-medium">
+                Add a domain
+                <input
+                  className={inputClass}
+                  value={domain}
+                  placeholder="contoso.com"
+                  onChange={(e) => setDomain(e.target.value)}
+                />
+              </label>
+              <button
+                type="button"
+                className={secondaryBtn}
+                disabled={busy || domain.trim().length === 0}
+                onClick={() => claimDomain.mutate(domain.trim())}
+              >
+                {claimDomain.isPending ? "Claiming…" : "Claim domain"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {form && (
+          <div>
+            <p className="text-muted-foreground text-sm">
+              From the customer's identity provider. In Entra these are the Microsoft Entra
+              Identifier, the Login URL, and the Base64 signing certificate.
+            </p>
+
+            {field("Entity id", "idpEntityId", "https://sts.windows.net/<directory-id>/")}
+            {field("Sign-in URL", "idpSignInUrl", "https://login.microsoftonline.com/…/saml2")}
+            {field("Sign-out URL", "idpSignOutUrl", "", "Optional.")}
+
+            <label className="mt-4 block text-sm font-medium">
+              Signing certificate
+              <textarea
+                className={`${inputClass} font-mono`}
+                rows={5}
+                value={form.idpCertificate}
+                placeholder="-----BEGIN CERTIFICATE----- or bare base64"
+                onChange={(e) => setForm({ ...form, idpCertificate: e.target.value })}
               />
+              <span className="text-muted-foreground mt-1 block text-xs font-normal">
+                {current?.hasCertificate
+                  ? "A certificate is already stored. Paste it again to keep single sign-on working."
+                  : "PEM wrapping and bare base64 are both accepted."}
+              </span>
             </label>
-            <button
-              type="button"
-              className={secondaryBtn}
-              disabled={busy || domain.trim().length === 0}
-              onClick={() => claimDomain.mutate(domain.trim())}
-            >
-              {claimDomain.isPending ? "Claiming…" : "Claim domain"}
-            </button>
+
+            <label className="mt-4 block text-sm font-medium">
+              Successor certificate
+              <textarea
+                className={`${inputClass} font-mono`}
+                rows={3}
+                value={form.idpCertificateNext}
+                onChange={(e) => setForm({ ...form, idpCertificateNext: e.target.value })}
+              />
+              <span className="text-muted-foreground mt-1 block text-xs font-normal">
+                Optional. Both are accepted while this is set, so a certificate rotation on their
+                side does not need a deploy on ours.
+              </span>
+            </label>
+
+            {field("NameID format", "nameIdFormat")}
+            {field("Email attribute", "emailAttribute", "", "Optional. Falls back to the NameID.")}
+            {field("First name attribute", "firstNameAttribute", "", "Optional.")}
+            {field("Last name attribute", "lastNameAttribute", "", "Optional.")}
+
+            <label className="mt-4 flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={form.jitProvision}
+                onChange={(e) => setForm({ ...form, jitProvision: e.target.checked })}
+              />
+              Create an account the first time someone signs in
+            </label>
+
+            <p className="text-muted-foreground mt-4 text-xs">
+              Saving does not switch single sign-on on. Prove the round trip first, then switch it
+              on.
+            </p>
+
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                className={primaryBtn}
+                disabled={save.isPending}
+                onClick={() => save.mutate(form)}
+              >
+                {save.isPending ? "Saving…" : "Save provider"}
+              </button>
+              <button
+                type="button"
+                className={secondaryBtn}
+                disabled={save.isPending}
+                onClick={() => setForm(null)}
+              >
+                Cancel
+              </button>
+            </div>
           </div>
-        </div>
-      )}
-
-      {form && (
-        <div>
-          <p className="text-muted-foreground text-sm">
-            From the customer's identity provider. In Entra these are the Microsoft Entra
-            Identifier, the Login URL, and the Base64 signing certificate.
-          </p>
-
-          {field("Entity id", "idpEntityId", "https://sts.windows.net/<directory-id>/")}
-          {field("Sign-in URL", "idpSignInUrl", "https://login.microsoftonline.com/…/saml2")}
-          {field("Sign-out URL", "idpSignOutUrl", "", "Optional.")}
-
-          <label className="mt-4 block text-sm font-medium">
-            Signing certificate
-            <textarea
-              className={`${inputClass} font-mono`}
-              rows={5}
-              value={form.idpCertificate}
-              placeholder="-----BEGIN CERTIFICATE----- or bare base64"
-              onChange={(e) => setForm({ ...form, idpCertificate: e.target.value })}
-            />
-            <span className="text-muted-foreground mt-1 block text-xs font-normal">
-              {current?.hasCertificate
-                ? "A certificate is already stored. Paste it again to keep single sign-on working."
-                : "PEM wrapping and bare base64 are both accepted."}
-            </span>
-          </label>
-
-          <label className="mt-4 block text-sm font-medium">
-            Successor certificate
-            <textarea
-              className={`${inputClass} font-mono`}
-              rows={3}
-              value={form.idpCertificateNext}
-              onChange={(e) => setForm({ ...form, idpCertificateNext: e.target.value })}
-            />
-            <span className="text-muted-foreground mt-1 block text-xs font-normal">
-              Optional. Both are accepted while this is set, so a certificate rotation on their side
-              does not need a deploy on ours.
-            </span>
-          </label>
-
-          {field("NameID format", "nameIdFormat")}
-          {field("Email attribute", "emailAttribute", "", "Optional. Falls back to the NameID.")}
-          {field("First name attribute", "firstNameAttribute", "", "Optional.")}
-          {field("Last name attribute", "lastNameAttribute", "", "Optional.")}
-
-          <label className="mt-4 flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={form.jitProvision}
-              onChange={(e) => setForm({ ...form, jitProvision: e.target.checked })}
-            />
-            Create an account the first time someone signs in
-          </label>
-
-          <p className="text-muted-foreground mt-4 text-xs">
-            Saving does not switch single sign-on on. Prove the round trip first, then switch it on.
-          </p>
-
-          <div className="mt-4 flex gap-2">
-            <button
-              type="button"
-              className={primaryBtn}
-              disabled={save.isPending}
-              onClick={() => save.mutate(form)}
-            >
-              {save.isPending ? "Saving…" : "Save provider"}
-            </button>
-            <button
-              type="button"
-              className={secondaryBtn}
-              disabled={save.isPending}
-              onClick={() => setForm(null)}
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
+        )}
+      </div>
     </DetailCard>
   );
 }

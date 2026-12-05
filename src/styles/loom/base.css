@@ -65,7 +65,7 @@
   /* Warning as text, or as a mark that must read against a white card: --color-warning is a
      fill colour and sits near 2:1 on white, so a figure, label or meter drawn in it fails. This
      one is about 5:1 on white. */
-  --color-warning-strong: oklch(0.555 0.146 49);
+  --color-warning-strong: oklch(0.553 0.174 38);
   --color-danger: oklch(0.63 0.22 27);
 
   /* Live's environment colour, hueless on purpose: production is the ordinary place to be, and
@@ -95,7 +95,7 @@
 
   --color-success: oklch(0.75 0.17 152);
   --color-warning: oklch(0.83 0.17 82);
-  --color-warning-strong: oklch(0.84 0.16 84);
+  --color-warning-strong: oklch(0.758 0.159 56);
   --color-danger: oklch(0.68 0.22 27);
 
   --color-env-live: oklch(0.75 0.015 265);
