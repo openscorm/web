@@ -179,9 +179,10 @@ function ImpersonationBanner({ user }: { user: MeResponse }) {
 type NavItem = { to: string; label: string; icon: string };
 
 const operatorItems: NavItem[] = [
-  { to: "/operator/dashboard", label: "Dashboard", icon: "fa-gauge" },
+  { to: "/operator/dashboard", label: "Platform overview", icon: "fa-gauge" },
   { to: "/operator/accounts", label: "Accounts", icon: "fa-user-shield" },
   { to: "/operator/tenants", label: "Tenants", icon: "fa-building" },
+  { to: "/operator/active-users", label: "Active users", icon: "fa-chart-line" },
 ];
 
 // The active item is a tint with a rule down its left edge rather than a

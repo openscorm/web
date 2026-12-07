@@ -1,6 +1,7 @@
-// Shared shape for an operator account summary, used by the cross-tenant
-// account list and the account grid on the tenant detail page so the two render
-// the same data the same way. Both come from OperatorAccountsResponse.
+// Shape of an operator account summary, from OperatorAccountsResponse: the
+// account grid on the tenant detail page. The cross-tenant list at
+// /operator/accounts has a richer shape of its own, with derived status and
+// role, defined beside its page.
 
 export interface AccountRow {
   tenantHandle: string;
@@ -37,7 +38,7 @@ export function roleLabel(a: {
   return roles.join(", ") || "None";
 }
 
-// Both operator account grids page at 20 rows.
+// The tenant detail page's account grid pages at 20 rows.
 export const ACCOUNT_PAGE_SIZE = 20;
 
 // Whitelisted server-side; see OperatorController.ListTenantAccounts.

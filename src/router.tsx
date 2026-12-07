@@ -18,6 +18,7 @@ import { PricingPage } from "@/routes/PricingPage";
 import { OperatorTenantsPage } from "@/routes/OperatorTenantsPage";
 import { OperatorTenantDetailPage } from "@/routes/OperatorTenantDetailPage";
 import { OperatorAccountsPage } from "@/routes/OperatorAccountsPage";
+import { OperatorActiveUsersPage } from "@/routes/OperatorActiveUsersPage";
 import { OperatorAccountDetailPage } from "@/routes/OperatorAccountDetailPage";
 import { OperatorDuplicateAccountsPage } from "@/routes/OperatorDuplicateAccountsPage";
 import { OperatorMeterHistoryPage } from "@/routes/OperatorMeterHistoryPage";
@@ -170,6 +171,14 @@ export const router = createBrowserRouter([
     element: (
       <RequireOperator>
         <OperatorAccountsPage />
+      </RequireOperator>
+    ),
+  },
+  {
+    path: "/operator/active-users",
+    element: (
+      <RequireOperator>
+        <OperatorActiveUsersPage />
       </RequireOperator>
     ),
   },

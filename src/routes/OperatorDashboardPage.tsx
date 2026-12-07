@@ -89,8 +89,9 @@ export function OperatorDashboardPage() {
     <AppShell>
       <PageHeader
         className="mb-6"
-        title="Operator: Dashboard"
+        title="Platform overview"
         subtitle="Platform-wide stats and live activity"
+        restrictedLabel="Operators only"
         restricted={[
           "Operator access only. Your account must have the operator role.",
           "The /operator/dashboard route is wrapped in RequireOperator; non-operators are redirected to their dashboard or library.",

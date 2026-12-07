@@ -31,6 +31,9 @@
      but read as brown. */
   --color-warning-strong: #c2410c;
   --color-danger: #e74c3c;
+  /* Tailwind red-700, about 6.5:1 on white and 5:1 on a 15 percent danger tint, where #e74c3c
+     on that tint is about 3:1. */
+  --color-danger-strong: #b91c1c;
 }
 
 .dark {
@@ -59,6 +62,8 @@
   --color-warning: #facc15;
   --color-warning-strong: #fb923c;
   --color-danger: #f87171;
+  /* Already about 6:1 on the dark card, so text can use it as it is. */
+  --color-danger-strong: #f87171;
 }
 
 /* www sets tracking-tight on body and no cv11 (Inter's single-storey a). tnum stays: tabular

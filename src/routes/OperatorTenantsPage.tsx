@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { api, ApiError, download } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { formatDate } from "@/lib/dates";
+import { dayNote, formatDate } from "@/lib/dates";
 import { AppShell } from "@/components/AppShell";
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -196,23 +196,6 @@ function formatKb(kb: number): string {
   const mb = kb / 1024;
   if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`;
   return `${mb.toFixed(1)} MB`;
-}
-
-// Whole calendar days between a moment and today, both in local time.
-function daysAgo(value: string): number {
-  const then = new Date(value);
-  const now = new Date();
-  const thenDay = Date.UTC(then.getFullYear(), then.getMonth(), then.getDate());
-  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.round((today - thenDay) / 86_400_000);
-}
-
-// How long ago the last activity was, as a short note beside its date.
-function lastActiveNote(lastActivityAt: string): string {
-  const days = daysAgo(lastActivityAt);
-  if (days <= 0) return "today";
-  if (days === 1) return "yesterday";
-  return `${days} days ago`;
 }
 
 const HEAD = "px-3 text-[13px] whitespace-nowrap";
@@ -554,7 +537,7 @@ function TenantRow({ tenant: t }: { tenant: OperatorTenantSummary }) {
             {t.tenantName}
           </Link>
           {t.suspendedAt && (
-            <Badge variant="warning" className="shrink-0">
+            <Badge variant="destructive" className="text-danger-strong shrink-0">
               Suspended
             </Badge>
           )}
@@ -606,6 +589,11 @@ function TenantRow({ tenant: t }: { tenant: OperatorTenantSummary }) {
           <DropdownMenuContent align="end">
             <DropdownMenuItem asChild>
               <Link to={`/operator/tenants/${t.tenantKey}`}>Open tenant</Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link to={`/operator/accounts?tenant=${encodeURIComponent(t.tenantHandle)}`}>
+                View accounts
+              </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <Link to={`/operator/reports/meter/${t.tenantKey}`}>Meter history</Link>
@@ -688,7 +676,7 @@ function ActivityCell({
             <span className={MONO}>{formatDate(lastActivityAt)}</span>
             {!sameDay && (
               <span className="text-muted-foreground ml-1.5 text-xs">
-                {lastActiveNote(lastActivityAt)}
+                {dayNote(lastActivityAt)}
               </span>
             )}
           </>

@@ -99,7 +99,7 @@ export function OperatorMeterReportPage() {
 
       <p className="mb-4">
         <Link to="/operator/dashboard" className="text-link text-sm hover:underline">
-          Back to dashboard
+          Back to platform overview
         </Link>
       </p>
 

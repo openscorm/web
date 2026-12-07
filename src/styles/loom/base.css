@@ -67,6 +67,9 @@
      one is about 5:1 on white. */
   --color-warning-strong: oklch(0.553 0.174 38);
   --color-danger: oklch(0.63 0.22 27);
+  /* Danger as text, for the same reason: a red label on its own 15 percent tint, such as a
+     destructive badge, sits near 3:1. This one is about 6:1 on white and 5:1 on that tint. */
+  --color-danger-strong: oklch(0.505 0.213 27.5);
 
   /* Live's environment colour, hueless on purpose: production is the ordinary place to be, and
      the ramp spends its colour saying "you are not in production". Inverts by theme because a
@@ -97,6 +100,7 @@
   --color-warning: oklch(0.83 0.17 82);
   --color-warning-strong: oklch(0.758 0.159 56);
   --color-danger: oklch(0.68 0.22 27);
+  --color-danger-strong: oklch(0.704 0.191 22.2);
 
   --color-env-live: oklch(0.75 0.015 265);
 }
