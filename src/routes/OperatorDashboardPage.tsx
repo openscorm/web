@@ -118,6 +118,7 @@ export function OperatorDashboardPage() {
           <MetricCard
             label="Active learners"
             value={activity.data?.activeLearners}
+            to="/reports/active-users"
             hint="Distinct learner accounts with at least one SCORM save or xAPI statement in the selected time window."
           />
           <MetricCard

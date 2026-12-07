@@ -233,10 +233,9 @@ describe("AppShell phone menu", () => {
       "Reports",
       "Billing",
       "My courses",
-      "Platform overview",
+      "Dashboard",
       "Accounts",
       "Tenants",
-      "Active users",
     ]);
     expect(within(panel).getByText("Operators only")).toBeInTheDocument();
   });

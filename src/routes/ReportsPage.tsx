@@ -9,6 +9,7 @@ import type { ProblemResponse } from "@/lib/types";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
 import { PageHeader } from "@/components/ui/page-header";
+import { Button } from "@/components/ui/button";
 import { TablePager } from "@/components/TablePager";
 import { StatusBadge } from "@/components/StatusBadge";
 import type { RecordRow } from "@/lib/records";
@@ -151,6 +152,20 @@ export function ReportsPage() {
             accounts outside the tenant (operators exempt).
           </>,
         ]}
+        actions={
+          // The platform-wide report is an operator's, so only an operator sees the way in.
+          user?.isOperator ? (
+            <Button asChild variant="outline">
+              <Link
+                to="/reports/active-users"
+                title="Operators only: accounts active each day across all tenants"
+              >
+                <i className="fa-sharp fa-regular fa-chart-line text-xs" aria-hidden="true" />
+                Daily active users
+              </Link>
+            </Button>
+          ) : undefined
+        }
       />
 
       <div className="mb-6 max-w-xs">

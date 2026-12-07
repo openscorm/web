@@ -123,7 +123,7 @@ function LocationProbe() {
   return <output data-testid="location">{useLocation().search}</output>;
 }
 
-function renderPage(entry = "/operator/active-users") {
+function renderPage(entry = "/reports/active-users") {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
@@ -165,7 +165,7 @@ describe("OperatorActiveUsersPage figures", () => {
   });
 
   it("says when sign-ins were not yet on record and when it last counted", async () => {
-    renderPage("/operator/active-users?range=180");
+    renderPage("/reports/active-users?range=180");
     await loaded();
 
     expect(
@@ -249,7 +249,7 @@ describe("OperatorActiveUsersPage filters", () => {
   });
 
   it("disables the test-tenant box when one tenant is chosen", async () => {
-    renderPage("/operator/active-users?tenant=jcw-group");
+    renderPage("/reports/active-users?tenant=jcw-group");
     await loaded();
 
     expect(reportUrls()[0]).toContain("tenant=jcw-group");

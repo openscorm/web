@@ -67,14 +67,14 @@ vi.mock("@/lib/analytics", async (importOriginal) => {
 
 const requested: string[] = [];
 
-function stubFetch(hasAssignments: boolean) {
+function stubFetch(hasAssignments: boolean, me: MeResponse = manager) {
   requested.length = 0;
   vi.stubGlobal(
     "fetch",
     vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       requested.push(url);
-      if (url.endsWith("/api/auth/me")) return Promise.resolve(json(manager));
+      if (url.endsWith("/api/auth/me")) return Promise.resolve(json(me));
       if (url.includes("/reports/records"))
         return Promise.resolve(
           json({
@@ -139,5 +139,25 @@ describe("Reports assignment columns and filters", () => {
       within(status).queryByRole("option", { name: "Assigned, not started" }),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Assigned" })).not.toBeInTheDocument();
+  });
+});
+
+// The daily active users report counts every tenant, so the way in from
+// Reports is an operator's alone.
+describe("Reports link to the daily active users report", () => {
+  it("shows an operator the link", async () => {
+    stubFetch(false, { ...manager, isOperator: true });
+    renderPage();
+
+    const link = await screen.findByRole("link", { name: "Daily active users" }, { timeout: 3000 });
+    expect(link).toHaveAttribute("href", "/reports/active-users");
+  });
+
+  it("does not show a manager the link", async () => {
+    stubFetch(false);
+    renderPage();
+
+    await screen.findByText("No records match these filters", {}, { timeout: 3000 });
+    expect(screen.queryByRole("link", { name: "Daily active users" })).not.toBeInTheDocument();
   });
 });

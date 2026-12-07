@@ -175,7 +175,7 @@ export const router = createBrowserRouter([
     ),
   },
   {
-    path: "/operator/active-users",
+    path: "/reports/active-users",
     element: (
       <RequireOperator>
         <OperatorActiveUsersPage />

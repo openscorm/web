@@ -207,7 +207,7 @@ export function OperatorActiveUsersPage() {
           restrictedLabel="Operators only"
           restricted={[
             "Operator access only. Your account must have the operator role.",
-            "The /operator/active-users route is wrapped in RequireOperator; non-operators are redirected to their dashboard or library.",
+            "The /reports/active-users route is wrapped in RequireOperator; non-operators are redirected to their dashboard or library.",
             <>
               Enforced server-side by{" "}
               <code className="font-mono">GET /api/operator/active-users</code>, which returns 403
