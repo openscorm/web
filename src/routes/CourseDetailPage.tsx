@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ApiError, download } from "@/lib/api";
 import { formatDateTime } from "@/lib/dates";
+import { documentTooLarge } from "@/lib/packageSize";
 import type { ProblemResponse } from "@/lib/types";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
@@ -388,6 +389,11 @@ export function CourseDetailPage() {
                         }
                         if (!revVersion.trim()) {
                           setRevError("Enter the new document version.");
+                          return;
+                        }
+                        const tooLarge = documentTooLarge(file.size);
+                        if (tooLarge) {
+                          setRevError(tooLarge);
                           return;
                         }
                         setRevError(null);

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ApiError, apiBase } from "@/lib/api";
 import { packageNotZip } from "@/lib/packageName";
-import { packageTooLarge } from "@/lib/packageSize";
+import { documentTooLarge, packageTooLarge } from "@/lib/packageSize";
 import { capBand } from "@/lib/analytics";
 import { formatDateTime } from "@/lib/dates";
 import { tierLabel } from "@/lib/tiers";
@@ -481,7 +481,7 @@ export function LibraryPage() {
                       setDocError("Enter a document version.");
                       return;
                     }
-                    const tooLarge = packageTooLarge(file.size, capacity.data);
+                    const tooLarge = documentTooLarge(file.size);
                     if (tooLarge) {
                       setDocError(tooLarge);
                       return;
