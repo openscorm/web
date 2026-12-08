@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { documentTooLarge, packageTooLarge } from "@/lib/packageSize";
+import { documentTooLarge, packageTooLarge, sizeRefusalProps } from "@/lib/packageSize";
 
 // The Library refuses an oversized file before it uploads, in
 // the words the server would use, and stays quiet when the file fits or the
@@ -42,5 +42,36 @@ describe("documentTooLarge", () => {
     expect(message).toContain("500 MB");
     expect(message).toContain("200 MB on every plan");
     expect(message).not.toContain("Upgrade");
+  });
+});
+
+// A Community tenant is stored as Trial but takes the paid limit, so its
+// refusal must not offer the Free upgrade.
+describe("packageTooLarge on Community", () => {
+  const mb = 1024 * 1024;
+
+  it("does not sell an upgrade when a Trial tenant already has the paid limit", () => {
+    const message = packageTooLarge(900 * mb, { tenantType: "Trial", packageLimitMb: 800 });
+    expect(message).toContain("800 MB");
+    expect(message).not.toContain("Upgrade");
+    expect(message).not.toContain("Free plan");
+  });
+
+  it("lets a Community package between the Free and paid limits through", () => {
+    expect(packageTooLarge(500 * mb, { tenantType: "Trial", packageLimitMb: 800 })).toBeNull();
+  });
+});
+
+// The browser's own refusals carry the server event's properties, so one
+// PostHog query counts both, and refused_by tells them apart.
+describe("sizeRefusalProps", () => {
+  it("matches the server event and marks the browser as the refuser", () => {
+    expect(sizeRefusalProps(250 * 1024 * 1024, "Trial", 200, "library_upload")).toEqual({
+      current_tier: "Trial",
+      limit_mb: 200,
+      package_mb: 250,
+      surface: "library_upload",
+      refused_by: "browser",
+    });
   });
 });

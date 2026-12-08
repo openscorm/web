@@ -28,6 +28,17 @@ vi.mock("@/hooks/useAuth", () => ({
   }),
 }));
 
+// A size refusal in the browser sends no request, so the Library reports it
+// to analytics itself; a refusal for any other reason does not.
+const captured: { event: string; props?: Record<string, unknown> }[] = [];
+vi.mock("@/lib/analytics", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/analytics")>();
+  return {
+    ...actual,
+    capture: (event: string, props?: Record<string, unknown>) => captured.push({ event, props }),
+  };
+});
+
 const URL_ = "https://app.openscorm.com/lobby/enroll/acme/h2s-awareness?token=TocCohWvcOeq";
 
 function json(body: unknown, status = 200, type = "application/json") {
@@ -47,6 +58,7 @@ let notice: typeof NOTICE | null;
 beforeEach(() => {
   uploads = 0;
   notice = null;
+  captured.length = 0;
   vi.stubGlobal(
     "fetch",
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -186,5 +198,43 @@ describe("LibraryPage share panel", () => {
 
     await waitFor(() => expect(screen.queryByText(URL_)).not.toBeInTheDocument());
     expect(uploads).toBe(1);
+  });
+});
+
+describe("LibraryPage size refusals", () => {
+  it("reports a package over the plan's limit and sends nothing", async () => {
+    const input = renderPage();
+    await screen.findByText(/Up to 500 MB/);
+    const big = zip("big.zip");
+    Object.defineProperty(big, "size", { value: 600 * 1024 * 1024 });
+
+    await userEvent.setup().upload(input(), big);
+
+    expect(await screen.findByText(/limited to 500 MB/)).toBeInTheDocument();
+    expect(uploads).toBe(0);
+    expect(captured).toEqual([
+      {
+        event: "package_size_wall_hit",
+        props: {
+          current_tier: "Mini",
+          limit_mb: 500,
+          package_mb: 600,
+          surface: "library_upload",
+          refused_by: "browser",
+        },
+      },
+    ]);
+  });
+
+  it("does not report a file refused for not being a zip", async () => {
+    const input = renderPage();
+    await screen.findByText(/Up to 500 MB/);
+
+    await userEvent
+      .setup({ applyAccept: false })
+      .upload(input(), new File(["%PDF"], "policy.pdf", { type: "application/pdf" }));
+
+    expect(await screen.findByText(/isn't a zip file/)).toBeInTheDocument();
+    expect(captured.filter((c) => c.event === "package_size_wall_hit")).toEqual([]);
   });
 });

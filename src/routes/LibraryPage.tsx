@@ -4,8 +4,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ApiError, apiBase } from "@/lib/api";
 import { packageNotZip } from "@/lib/packageName";
-import { documentTooLarge, packageTooLarge } from "@/lib/packageSize";
-import { capBand } from "@/lib/analytics";
+import {
+  DOCUMENT_LIMIT_MB,
+  documentTooLarge,
+  packageTooLarge,
+  sizeRefusalProps,
+} from "@/lib/packageSize";
+import { capBand, capture } from "@/lib/analytics";
 import { formatDateTime } from "@/lib/dates";
 import { tierLabel } from "@/lib/tiers";
 import type { ProblemResponse } from "@/lib/types";
@@ -182,7 +187,20 @@ export function LibraryPage() {
   // rather than behind a second click. The size rule stays on this side
   // because the capacity snapshot lives here.
   const beginUpload = (file: File) => {
-    const refusal = packageNotZip(file.name) ?? packageTooLarge(file.size, capacity.data);
+    const notZip = packageNotZip(file.name);
+    const tooLarge = notZip ? null : packageTooLarge(file.size, capacity.data);
+    if (tooLarge && capacity.data) {
+      capture(
+        "package_size_wall_hit",
+        sizeRefusalProps(
+          file.size,
+          capacity.data.tenantType,
+          capacity.data.packageLimitMb,
+          "library_upload",
+        ),
+      );
+    }
+    const refusal = notZip ?? tooLarge;
     if (refusal) {
       setShared(null);
       setUploadError(refusal);
@@ -483,6 +501,15 @@ export function LibraryPage() {
                     }
                     const tooLarge = documentTooLarge(file.size);
                     if (tooLarge) {
+                      capture(
+                        "package_size_wall_hit",
+                        sizeRefusalProps(
+                          file.size,
+                          capacity.data?.tenantType ?? "",
+                          DOCUMENT_LIMIT_MB,
+                          "document_ingest",
+                        ),
+                      );
                       setDocError(tooLarge);
                       return;
                     }

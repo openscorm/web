@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ApiError, download } from "@/lib/api";
 import { formatDateTime } from "@/lib/dates";
-import { documentTooLarge } from "@/lib/packageSize";
+import { capture } from "@/lib/analytics";
+import { DOCUMENT_LIMIT_MB, documentTooLarge, sizeRefusalProps } from "@/lib/packageSize";
 import type { ProblemResponse } from "@/lib/types";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
@@ -393,6 +394,15 @@ export function CourseDetailPage() {
                         }
                         const tooLarge = documentTooLarge(file.size);
                         if (tooLarge) {
+                          capture(
+                            "package_size_wall_hit",
+                            sizeRefusalProps(
+                              file.size,
+                              user?.tenantType ?? "",
+                              DOCUMENT_LIMIT_MB,
+                              "document_revision",
+                            ),
+                          );
                           setRevError(tooLarge);
                           return;
                         }
