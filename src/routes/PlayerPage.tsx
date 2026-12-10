@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 
@@ -8,8 +8,10 @@ import {
   createSessionRuntime,
   ScormProgressLoadError,
   type LaunchedSessionRuntime,
+  type SaveBlock,
   type ScormRuntime,
 } from "@/lib/scormApi";
+import type { MeResponse } from "@/lib/types";
 import type { Scorm2004Runtime } from "@/lib/scormDataModel2004";
 import { installRuntime, terminateRuntime, uninstallRuntime } from "@/lib/scormStandard";
 
@@ -64,6 +66,10 @@ export function PlayerPage() {
   // render gate below only consults it for SCORM launches.
   const [runtimeStatus, setRuntimeStatus] = useState<"idle" | "ready" | "failed">("idle");
   const [retryToken, setRetryToken] = useState(0);
+  // Set when the API refused a save that retrying cannot fix. The course
+  // stays open either way: unloading it would throw away the progress this
+  // tab still holds, which is the one copy left.
+  const [saveBlock, setSaveBlock] = useState<SaveBlock | null>(null);
 
   const launch = useQuery({
     queryKey: ["tenants", tenantKey, "courses", courseKey, "launch", searchParams.toString()],
@@ -107,6 +113,7 @@ export function PlayerPage() {
         learnerEmail: launch.data.learnerEmail ?? "",
         scormVersion: launch.data.scormVersion,
         apiBase,
+        onSaveBlocked: setSaveBlock,
       });
     } catch (e) {
       // We could not read this learner's progress, so we do not know
@@ -135,8 +142,40 @@ export function PlayerPage() {
       runtime.dispose();
       runtimeRef.current = null;
       setRuntimeStatus("idle");
+      setSaveBlock(null);
     };
   }, [launch.data, retryToken]);
+
+  const learnerKey = launch.data?.learnerKey;
+
+  // Asks /me directly rather than invalidating the cached ["auth","me"]: a
+  // refetch that answered null would send the route to sign-in and unload the
+  // course, losing the progress this tab is holding. Same rule as the save
+  // endpoint: the learner themselves, or an operator.
+  const resumeIfSignedIn = useCallback(async () => {
+    try {
+      const me = await api<MeResponse>("/api/auth/me");
+      if (me.accountKey === learnerKey || me.isOperator) runtimeRef.current?.resumeSaving();
+    } catch {
+      // Still signed out. The notice stays, and so does the progress.
+    }
+  }, [learnerKey]);
+
+  // Signing in happens in another tab, so coming back to this one is the cue
+  // to look again. No timer: a tab nobody returns to should go quiet, not
+  // trade an endless save retry for an endless sign-in check.
+  useEffect(() => {
+    if (saveBlock !== "signed-out") return;
+    const onReturn = () => {
+      if (document.visibilityState === "visible") void resumeIfSignedIn();
+    };
+    window.addEventListener("focus", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
+    return () => {
+      window.removeEventListener("focus", onReturn);
+      document.removeEventListener("visibilitychange", onReturn);
+    };
+  }, [saveBlock, resumeIfSignedIn]);
 
   useEffect(() => {
     const start = Date.now();
@@ -273,6 +312,51 @@ export function PlayerPage() {
           {collapsed ? "◀" : "▶"}
         </button>
       </div>
+      {saveBlock && (
+        <div
+          role="alert"
+          className="bg-card text-card-foreground border-border fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-lg border p-4 shadow-lg"
+        >
+          {saveBlock === "signed-out" ? (
+            <>
+              <div className="text-sm font-medium">Your session has ended</div>
+              <p className="text-muted-foreground mt-1 text-sm">
+                Your progress isn&apos;t being saved. Sign in again
+                {launch.data.learnerEmail ? ` as ${launch.data.learnerEmail}` : ""}, then come back
+                to this tab to keep going.
+              </p>
+              <div className="mt-3 flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => window.open("/login", "_blank", "noopener")}
+                  className={primaryBtn}
+                >
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void resumeIfSignedIn()}
+                  className={secondaryBtn}
+                >
+                  I&apos;ve signed in
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="text-sm font-medium">Your progress isn&apos;t being saved</div>
+              <p className="text-muted-foreground mt-1 text-sm">
+                Exit the course and open it again to keep going.
+              </p>
+              <div className="mt-3 flex gap-3">
+                <button type="button" onClick={handleExit} className={primaryBtn}>
+                  {exitText}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

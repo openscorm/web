@@ -476,6 +476,126 @@ describe("createScormRuntime save retry", () => {
   });
 });
 
+// Found on live: a player tab whose session had ended answered every save with
+// 401 and tried again every 15 seconds, 4,841 times overnight, while its
+// learner kept working with nothing saved and no sign of it. A refusal that
+// asking again cannot change now stops the saves and tells the page.
+describe("createScormRuntime refused save", () => {
+  function stubXhrWithSaveStatus(saveStatus: () => number) {
+    class MockXhr {
+      status = 0;
+      responseText = "";
+      readyState = 4;
+      withCredentials = false;
+      onreadystatechange: (() => void) | null = null;
+      private method = "";
+      private url = "";
+
+      open(method: string, url: string) {
+        this.method = method;
+        this.url = url;
+      }
+      setRequestHeader() {}
+      send(body?: string) {
+        sent.push({ method: this.method, url: this.url, body });
+        if (this.url.includes("/load")) {
+          this.status = 200;
+          this.responseText = "{}";
+        } else {
+          this.status = saveStatus();
+        }
+        this.onreadystatechange?.();
+      }
+    }
+    vi.stubGlobal("XMLHttpRequest", MockXhr);
+  }
+
+  const saves = () => sent.filter((r) => r.url.includes("/save"));
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("stops after a 401 and reports the session ended", () => {
+    vi.useFakeTimers();
+    stubXhrWithSaveStatus(() => 401);
+    const onSaveBlocked = vi.fn();
+    const api = track(createScormRuntime({ ...opts, onSaveBlocked }));
+    api.LMSInitialize("");
+
+    api.LMSSetValue("cmi.core.lesson_location", "page-3");
+    vi.advanceTimersByTime(5_000);
+    vi.advanceTimersByTime(60_000);
+
+    expect(saves()).toHaveLength(1);
+    expect(onSaveBlocked).toHaveBeenCalledExactlyOnceWith("signed-out");
+  });
+
+  it("reports any other refusal it cannot fix as refused, and stops", () => {
+    vi.useFakeTimers();
+    stubXhrWithSaveStatus(() => 403);
+    const onSaveBlocked = vi.fn();
+    const api = track(createScormRuntime({ ...opts, onSaveBlocked }));
+    api.LMSInitialize("");
+
+    api.LMSSetValue("cmi.core.lesson_location", "page-3");
+    vi.advanceTimersByTime(5_000);
+    vi.advanceTimersByTime(60_000);
+
+    expect(saves()).toHaveLength(1);
+    expect(onSaveBlocked).toHaveBeenCalledExactlyOnceWith("refused");
+  });
+
+  it("holds later writes while blocked, then sends the newest model on resume", () => {
+    vi.useFakeTimers();
+    let status = 401;
+    stubXhrWithSaveStatus(() => status);
+    const onSaveBlocked = vi.fn();
+    const api = track(createScormRuntime({ ...opts, onSaveBlocked }));
+    api.LMSInitialize("");
+
+    api.LMSSetValue("cmi.core.lesson_location", "page-3");
+    vi.advanceTimersByTime(5_000);
+    api.LMSSetValue("cmi.core.lesson_location", "page-4");
+    api.LMSCommit("");
+    vi.advanceTimersByTime(60_000);
+    expect(saves()).toHaveLength(1);
+
+    status = 200;
+    api.resumeSaving();
+
+    expect(saves()).toHaveLength(2);
+    expect(JSON.parse(saves()[1].body!)["cmi.core.lesson_location"]).toBe("page-4");
+    expect(onSaveBlocked).toHaveBeenLastCalledWith(null);
+  });
+
+  it("stays blocked without retrying when a resume is refused again", () => {
+    vi.useFakeTimers();
+    stubXhrWithSaveStatus(() => 401);
+    const onSaveBlocked = vi.fn();
+    const api = track(createScormRuntime({ ...opts, onSaveBlocked }));
+    api.LMSInitialize("");
+
+    api.LMSSetValue("cmi.core.lesson_location", "page-3");
+    vi.advanceTimersByTime(5_000);
+    api.resumeSaving();
+    vi.advanceTimersByTime(60_000);
+
+    expect(saves()).toHaveLength(2);
+    expect(onSaveBlocked).toHaveBeenCalledExactlyOnceWith("signed-out");
+  });
+
+  it("sends nothing on resume when no save was ever refused", () => {
+    stubXhrWithSaveStatus(() => 200);
+    const api = track(createScormRuntime(opts));
+    api.LMSInitialize("");
+
+    api.resumeSaving();
+
+    expect(saves()).toHaveLength(0);
+  });
+});
+
 // --- step 3: runtime selection ----------------------------------------------
 
 describe("createSessionRuntime standard selection", () => {

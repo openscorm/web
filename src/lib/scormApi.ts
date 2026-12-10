@@ -10,6 +10,7 @@
 // rather than copied. The 1.2 behavior is byte-for-byte what it was when this
 // file was a port of PlayScorm.js.
 
+import { isTransientSaveStatus } from "@/lib/saveRetry";
 import { createScormApi, type DataModel, type ScormRuntime } from "@/lib/scormDataModel";
 import { createScorm2004Api, type Scorm2004Runtime } from "@/lib/scormDataModel2004";
 import { standardFromVersion, type AnyScormRuntime } from "@/lib/scormStandard";
@@ -29,7 +30,17 @@ export interface ScormRuntimeOptions {
   // the SCO is handed. Absent means 1.2, which is what every course recorded
   // before version detection existed reports.
   scormVersion?: string | null;
+  // Told when saving stops because the API refused a save that trying again
+  // cannot fix, and told null once a save lands again. Optional so a caller
+  // with nothing to show the learner still gets the bounded retry.
+  onSaveBlocked?: (block: SaveBlock | null) => void;
 }
+
+// Why saving stopped. "signed-out" is a 401: the session ended under the
+// page, and signing in again in another tab is the cure. "refused" is any
+// other refusal a retry cannot change (403, 400), where only reopening the
+// course helps.
+export type SaveBlock = "signed-out" | "refused";
 
 // Raised when the learner's stored progress could not be read.
 // Distinct from an empty-but-valid response, which is the ordinary "this
@@ -49,11 +60,15 @@ export class ScormProgressLoadError extends Error {
 // model, which the dispatch shim also uses and which has no unload of its own.
 export interface SessionScormRuntime extends ScormRuntime {
   dispose(): void;
+  // Sends the current model after a block, once the caller believes the cause
+  // is gone (the learner signed in again). A no-op when nothing is blocked.
+  resumeSaving(): void;
 }
 
 // The same, for a SCORM 2004 course. Same transport, different data model.
 export interface Session2004Runtime extends Scorm2004Runtime {
   dispose(): void;
+  resumeSaving(): void;
 }
 
 // What a launch produced: the runtime, the standard it speaks so the caller
@@ -62,6 +77,7 @@ export interface LaunchedSessionRuntime {
   runtime: AnyScormRuntime;
   standard: ReturnType<typeof standardFromVersion>;
   dispose(): void;
+  resumeSaving(): void;
 }
 
 interface Transport {
@@ -75,6 +91,7 @@ interface Transport {
   // saveData happened to keep. Set once, after the runtime exists.
   setSnapshotSource(snapshot: () => DataModel): void;
   listen(): void;
+  resume(): void;
   dispose(): void;
 }
 
@@ -87,7 +104,7 @@ const DEBOUNCE_MS = 5_000;
 const RETRY_MS = 15_000;
 
 function createTransport(opts: ScormRuntimeOptions): Transport {
-  const { courseKey, learnerKey, attemptKey, apiBase } = opts;
+  const { courseKey, learnerKey, attemptKey, apiBase, onSaveBlocked } = opts;
 
   const saveUrl = `${apiBase}/api/progress/scorm/save?courseKey=${courseKey}&learnerKey=${learnerKey}&attemptKey=${attemptKey}`;
 
@@ -153,6 +170,24 @@ function createTransport(opts: ScormRuntimeOptions): Transport {
   let takeSnapshot: (() => DataModel) | null = null;
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  // Set by a refusal a retry cannot fix. While set, nothing goes out on its
+  // own: the course's writes still update `latest`, and resume() sends a
+  // fresh snapshot once the caller says the cause is gone.
+  let block: SaveBlock | null = null;
+  let onSaveBlockedLive = true;
+
+  function setBlock(next: SaveBlock | null): void {
+    if (next === block) return;
+    block = next;
+    if (onSaveBlockedLive) onSaveBlocked?.(next);
+  }
+
+  function clearRetry(): void {
+    if (retryTimer !== undefined) {
+      clearTimeout(retryTimer);
+      retryTimer = undefined;
+    }
+  }
 
   function post(data: DataModel): void {
     inFlight = true;
@@ -186,15 +221,16 @@ function createTransport(opts: ScormRuntimeOptions): Transport {
   // Every snapshot is the whole data model, so the newest supersedes whatever
   // was refused, and a learner who read on for another minute has that minute
   // in the retry too.
+  //
+  // Only a transient failure is retried. A refusal that asking again cannot
+  // change blocks saving and tells the caller, who can tell the learner.
   function settle(ok: boolean, status: number): void {
     inFlight = false;
 
-    if (ok && retryTimer !== undefined) {
-      clearTimeout(retryTimer);
-      retryTimer = undefined;
-    }
-
-    if (!ok) {
+    if (ok) {
+      clearRetry();
+      setBlock(null);
+    } else if (isTransientSaveStatus(status)) {
       console.error("SCORM save failed", status);
       if (retryTimer === undefined) {
         retryTimer = setTimeout(() => {
@@ -202,6 +238,14 @@ function createTransport(opts: ScormRuntimeOptions): Transport {
           if (latest) saveData(latest);
         }, RETRY_MS);
       }
+    } else {
+      console.error("SCORM save refused", status);
+      clearRetry();
+      // `latest` already holds anything queued, and resume() takes a newer
+      // snapshot still, so nothing waiting here is lost by dropping it.
+      queued = null;
+      setBlock(status === 401 ? "signed-out" : "refused");
+      return;
     }
 
     const next = queued;
@@ -223,7 +267,18 @@ function createTransport(opts: ScormRuntimeOptions): Transport {
       queued = data;
       return;
     }
+    if (block) return;
     post(data);
+  }
+
+  // Called by the page once the learner may have signed in again. A fresh
+  // snapshot rather than `latest`, for the same reason the unload flush takes
+  // one: the player measures the sitting, so the model has moved on even when
+  // the course has not written anything.
+  function resume(): void {
+    if (block === null || inFlight) return;
+    const data = takeSnapshot ? takeSnapshot() : latest;
+    if (data) post(data);
   }
 
   // The course's own writes. Waiting for a quiet moment rather than saving on
@@ -279,6 +334,7 @@ function createTransport(opts: ScormRuntimeOptions): Transport {
     listen() {
       if (canListen) window.addEventListener("pagehide", flushOnUnload);
     },
+    resume,
     dispose() {
       if (canListen) window.removeEventListener("pagehide", flushOnUnload);
 
@@ -289,6 +345,11 @@ function createTransport(opts: ScormRuntimeOptions): Transport {
       if (retryTimer !== undefined) clearTimeout(retryTimer);
       debounceTimer = undefined;
       retryTimer = undefined;
+
+      // A save still in flight settles after this. Its answer belongs to a
+      // launch that has ended, and must not raise or clear a block on the
+      // page's next launch.
+      onSaveBlockedLive = false;
     },
   };
 }
@@ -297,15 +358,16 @@ function createTransport(opts: ScormRuntimeOptions): Transport {
 // 30 percent of successful sets, a coin flip inherited from PlayScorm.js, and a
 // save that failed was logged and forgotten. The session player now does what
 // the dispatch shim does: debounce the course's writes, save a commit at once,
-// retry a refused save with the newest model, and beacon on unload.
+// retry a transient failure with the newest model, and beacon on unload.
 //
 // What is deliberately NOT done is telling the SCO a commit failed. LMSCommit
 // answers on the same call stack and the save resolves later, so the only
 // honest version reports a failure on a LATER call, against a course that has
-// usually moved on. The dispatch player made
-// the same call for the same reason: the learner is never interrupted over a
-// postback, and the retry plus the unload beacon are what actually save the
-// record.
+// usually moved on. The dispatch player made the same call for the same
+// reason. A transient failure therefore never interrupts the learner: the
+// retry plus the unload beacon are what actually save the record. A refusal
+// no retry can fix is different, because nothing will save the record until
+// the learner acts, so the page is told and tells them.
 
 export function createScormRuntime(opts: ScormRuntimeOptions): SessionScormRuntime {
   const transport = createTransport(opts);
@@ -326,7 +388,7 @@ export function createScormRuntime(opts: ScormRuntimeOptions): SessionScormRunti
     exposeSnapshot: transport.setSnapshotSource,
   });
 
-  return { ...runtime, dispose: transport.dispose };
+  return { ...runtime, dispose: transport.dispose, resumeSaving: transport.resume };
 }
 
 export function createScorm2004Runtime(opts: ScormRuntimeOptions): Session2004Runtime {
@@ -344,7 +406,7 @@ export function createScorm2004Runtime(opts: ScormRuntimeOptions): Session2004Ru
     exposeSnapshot: transport.setSnapshotSource,
   });
 
-  return { ...runtime, dispose: transport.dispose };
+  return { ...runtime, dispose: transport.dispose, resumeSaving: transport.resume };
 }
 
 /**
@@ -359,5 +421,5 @@ export function createSessionRuntime(opts: ScormRuntimeOptions): LaunchedSession
 
   const runtime = standard === "2004" ? createScorm2004Runtime(opts) : createScormRuntime(opts);
 
-  return { runtime, standard, dispose: runtime.dispose };
+  return { runtime, standard, dispose: runtime.dispose, resumeSaving: runtime.resumeSaving };
 }

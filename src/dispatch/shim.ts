@@ -14,6 +14,7 @@
 // sendBeacon on pagehide, and a bounded retry when a save fails. None of
 // these is a guarantee; residual loss on tab close is documented.
 
+import { isTransientSaveStatus } from "@/lib/saveRetry";
 import { createScormApi, type DataModel } from "@/lib/scormDataModel";
 import { createScorm2004Api } from "@/lib/scormDataModel2004";
 import { installRuntime, standardFromVersion } from "@/lib/scormStandard";
@@ -84,12 +85,17 @@ async function boot(): Promise<void> {
   let latest: DataModel | null = null;
   let debounceTimer: number | undefined;
   let retryTimer: number | undefined;
+  // Set by a refusal no retry can fix, most often the runtime token passing
+  // its 24 hours in a tab left open. Nothing this page sends can succeed after
+  // that, so it stops sending; only a fresh launch mints a new token.
+  let refused = false;
 
   async function flush(data: DataModel): Promise<void> {
     if (debounceTimer !== undefined) {
       window.clearTimeout(debounceTimer);
       debounceTimer = undefined;
     }
+    if (refused) return;
     try {
       const res = await fetch(config!.saveUrl, {
         method: "POST",
@@ -97,6 +103,15 @@ async function boot(): Promise<void> {
         body: JSON.stringify(data),
         keepalive: true,
       });
+      if (!res.ok && !isTransientSaveStatus(res.status)) {
+        console.error("openscorm dispatch save refused", res.status);
+        refused = true;
+        if (retryTimer !== undefined) {
+          window.clearTimeout(retryTimer);
+          retryTimer = undefined;
+        }
+        return;
+      }
       if (!res.ok) throw new Error(`save ${res.status}`);
       if (retryTimer !== undefined) {
         window.clearTimeout(retryTimer);
@@ -159,7 +174,7 @@ async function boot(): Promise<void> {
   installRuntime(window, standard, api);
 
   window.addEventListener("pagehide", () => {
-    if (!latest) return;
+    if (!latest || refused) return;
     // sendBeacon survives page teardown where fetch may not. A same-origin
     // JSON blob avoids any preflight.
     navigator.sendBeacon(
