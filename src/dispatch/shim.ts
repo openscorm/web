@@ -9,17 +9,16 @@
 // the customer's client's LMS, and it needs the result to write there
 // That conversation lives in ./hostRelay.
 //
-// Persistence strategy per the plan's risk table: debounced saves while the
-// learner works, immediate save on LMSCommit/LMSFinish with keepalive,
-// sendBeacon on pagehide, and a bounded retry when a save fails. None of
-// these is a guarantee; residual loss on tab close is documented.
+// Persistence per the plan's risk table lives in ./saveLoop. A save refused
+// for good stops the loop, and ./saveNotice tells the learner over the course.
 
-import { isTransientSaveStatus } from "@/lib/saveRetry";
 import { createScormApi, type DataModel } from "@/lib/scormDataModel";
 import { createScorm2004Api } from "@/lib/scormDataModel2004";
 import { installRuntime, standardFromVersion } from "@/lib/scormStandard";
 
 import { createHostRelay } from "./hostRelay";
+import { createSaveLoop } from "./saveLoop";
+import { showSaveRefusedNotice } from "./saveNotice";
 
 interface ShimConfig {
   loadUrl: string;
@@ -38,9 +37,6 @@ interface ShimConfig {
   // "allow nothing": the launcher's origin is then whichever one speaks first.
   hostDomains?: string[];
 }
-
-const DEBOUNCE_MS = 5_000;
-const RETRY_MS = 15_000;
 
 function readConfig(): ShimConfig | null {
   const el = document.getElementById("openscorm-dispatch-config");
@@ -82,66 +78,15 @@ async function boot(): Promise<void> {
     return;
   }
 
-  let latest: DataModel | null = null;
-  let debounceTimer: number | undefined;
-  let retryTimer: number | undefined;
-  // Set by a refusal no retry can fix, most often the runtime token passing
-  // its 24 hours in a tab left open. Nothing this page sends can succeed after
-  // that, so it stops sending; only a fresh launch mints a new token.
-  let refused = false;
+  const saves = createSaveLoop({
+    saveUrl: config.saveUrl,
+    onRefused: (status) => showSaveRefusedNotice(document, status),
+  });
 
-  async function flush(data: DataModel): Promise<void> {
-    if (debounceTimer !== undefined) {
-      window.clearTimeout(debounceTimer);
-      debounceTimer = undefined;
-    }
-    if (refused) return;
-    try {
-      const res = await fetch(config!.saveUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-        keepalive: true,
-      });
-      if (!res.ok && !isTransientSaveStatus(res.status)) {
-        console.error("openscorm dispatch save refused", res.status);
-        refused = true;
-        if (retryTimer !== undefined) {
-          window.clearTimeout(retryTimer);
-          retryTimer = undefined;
-        }
-        return;
-      }
-      if (!res.ok) throw new Error(`save ${res.status}`);
-      if (retryTimer !== undefined) {
-        window.clearTimeout(retryTimer);
-        retryTimer = undefined;
-      }
-    } catch (err) {
-      // The learner is never interrupted for a postback failure; the
-      // latest snapshot wins whenever the next flush succeeds.
-      console.error("openscorm dispatch save failed", err);
-      if (retryTimer === undefined) {
-        retryTimer = window.setTimeout(() => {
-          retryTimer = undefined;
-          if (latest) void flush(latest);
-        }, RETRY_MS);
-      }
-    }
-  }
-
-  const onDirty = (data: DataModel) => {
-    latest = data;
-    if (debounceTimer !== undefined) window.clearTimeout(debounceTimer);
-    debounceTimer = window.setTimeout(() => {
-      debounceTimer = undefined;
-      if (latest) void flush(latest);
-    }, DEBOUNCE_MS);
-  };
+  const onDirty = (data: DataModel) => saves.dirty(data);
 
   const onCommit = (data: DataModel) => {
-    latest = data;
-    void flush(data);
+    saves.commit(data);
     host.progress(data);
   };
 
@@ -173,15 +118,7 @@ async function boot(): Promise<void> {
   // own standard tells it to look for.
   installRuntime(window, standard, api);
 
-  window.addEventListener("pagehide", () => {
-    if (!latest || refused) return;
-    // sendBeacon survives page teardown where fetch may not. A same-origin
-    // JSON blob avoids any preflight.
-    navigator.sendBeacon(
-      config.saveUrl,
-      new Blob([JSON.stringify(latest)], { type: "application/json" }),
-    );
-  });
+  window.addEventListener("pagehide", () => saves.beacon());
 
   const status = document.getElementById("shim-status");
   status?.remove();
