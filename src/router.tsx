@@ -25,6 +25,7 @@ import { OperatorMeterHistoryPage } from "@/routes/OperatorMeterHistoryPage";
 import { OperatorMeterReportPage } from "@/routes/OperatorMeterReportPage";
 import { OperatorMergeAccountsPage } from "@/routes/OperatorMergeAccountsPage";
 import { OperatorDashboardPage } from "@/routes/OperatorDashboardPage";
+import { OperatorTestEmailPage } from "@/routes/OperatorTestEmailPage";
 import { LibraryPage } from "@/routes/LibraryPage";
 import { DispatchPage } from "@/routes/DispatchPage";
 import { DispatchClientPage } from "@/routes/DispatchClientPage";
@@ -211,6 +212,14 @@ export const router = createBrowserRouter([
     element: (
       <RequireOperator>
         <OperatorMergeAccountsPage />
+      </RequireOperator>
+    ),
+  },
+  {
+    path: "/operator/test-email",
+    element: (
+      <RequireOperator>
+        <OperatorTestEmailPage />
       </RequireOperator>
     ),
   },

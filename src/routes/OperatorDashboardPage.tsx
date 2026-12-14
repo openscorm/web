@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import { AppShell } from "@/components/AppShell";
 import { PageHeader } from "@/components/ui/page-header";
@@ -226,6 +227,12 @@ export function OperatorDashboardPage() {
             </table>
           </div>
         </div>
+
+        <p>
+          <Link to="/operator/test-email" className="text-link text-sm hover:underline">
+            Send a test email
+          </Link>
+        </p>
 
         <p className="text-muted-foreground/70 text-xs">
           Duplicate accounts share an email address with at least one other account (same email,
