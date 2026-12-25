@@ -39,7 +39,7 @@ beforeEach(() => {
   posted = [];
   answer = json({
     sent: true,
-    transport: "Clip at https://clip.example/api/dispatches",
+    transport: "Clip at https://clip.example/api/mailouts",
     detail: "handed to Clip (delivered)",
   });
   vi.stubGlobal(
@@ -81,7 +81,7 @@ describe("OperatorTestEmailPage", () => {
     await user.click(screen.getByRole("button", { name: "Send test email" }));
 
     expect(await screen.findByText("Handed over")).toBeInTheDocument();
-    expect(screen.getByText("Clip at https://clip.example/api/dispatches")).toBeInTheDocument();
+    expect(screen.getByText("Clip at https://clip.example/api/mailouts")).toBeInTheDocument();
     expect(screen.getByText("handed to Clip (delivered)")).toBeInTheDocument();
     expect(posted).toEqual(["operator@mail.openscorm.test"]);
   });
@@ -89,7 +89,7 @@ describe("OperatorTestEmailPage", () => {
   it("shows the transport's error when the message was not sent", async () => {
     answer = json({
       sent: false,
-      transport: "Clip at https://clip.example/api/dispatches",
+      transport: "Clip at https://clip.example/api/mailouts",
       detail: "Clip could not be reached: No connection could be made.",
     });
     const user = userEvent.setup();

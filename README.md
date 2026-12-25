@@ -25,8 +25,9 @@ a full LMS. Upload SCORM 1.2 or xAPI packages, deliver them through any LMS
 
 ## Development
 
-Requires Node 24 (see `.nvmrc`). The icons are Font Awesome Pro, so `npm ci` needs a Font Awesome
-Pro package token in the `FONTAWESOME_NPM_AUTH_TOKEN` environment variable (see `.npmrc`).
+Requires Node 24 (see `.nvmrc`). The icons are Font Awesome Pro, installed from a private
+package, so `npm ci` needs a GitHub token that can read it in the `PACKAGES_PAT` environment
+variable (see `.npmrc`).
 
 ```sh
 npm ci

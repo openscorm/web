@@ -17,8 +17,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@daniel-miller/icons": "7.3.1",
     "@fontsource-variable/inter": "^5.1.0",
-    "@fortawesome/fontawesome-pro": "^7.3.1",
     "@hookform/resolvers": "^5.9.2",
     "@radix-ui/react-checkbox": "^1.4.3",
     "@radix-ui/react-dialog": "^1.1.2",
@@ -54,7 +54,7 @@
     "eslint-plugin-react-hooks": "^5.1.0",
     "eslint-plugin-react-refresh": "^0.4.16",
     "globals": "^15.14.0",
-    "jsdom": "^25.0.1",
+    "jsdom": "^31.3.0",
     "prettier": "^3.4.2",
     "prettier-plugin-tailwindcss": "^0.8.0",
     "shadcn": "^4.24.1",

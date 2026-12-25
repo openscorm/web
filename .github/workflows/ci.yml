@@ -19,14 +19,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: "npm"
+          # No npm cache: a pull request from a fork can read it, and it would
+          # hold the licensed icon files.
 
       - name: Install
         run: npm ci
         env:
-          # Font Awesome Pro registry auth (see web/.npmrc). Without it npm ci
-          # answers E401 before any check runs.
-          FONTAWESOME_NPM_AUTH_TOKEN: ${{ secrets.FONTAWESOME_NPM_AUTH_TOKEN }}
+          # Read access to the private icons package (see web/.npmrc). Without
+          # it npm ci answers E401 before any check runs.
+          PACKAGES_PAT: ${{ secrets.PACKAGES_PAT }}
 
       - name: Format check
         run: npm run format:check
